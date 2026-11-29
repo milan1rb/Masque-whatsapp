@@ -1089,10 +1089,7 @@ public class MaskService extends AccessibilityService {
         if (!own.isEmpty() && !dimMasks) {
             try { return Color.parseColor(own); } catch (Exception ignored) { }
         }
-        if (key.equals("ubar")) {
-            try { return Color.parseColor(prefs.getString("ubar_color", "#D9DCE1").trim()); }
-            catch (Exception e) { return Color.BLACK; }
-        }
+        if (key.equals("ubar")) return ubarBg();
         if (key.startsWith("ig")) {
             try {
                 return Color.parseColor(prefs.getString("igcolor", DEFAULT_COLOR_IG).trim());
@@ -1593,9 +1590,47 @@ public class MaskService extends AccessibilityService {
         return s.equals(INSTA) || s.contains("instagram");
     }
 
+    /** Fond sombre, adapté à l'application affichée. */
+    private int ubarBg() {
+        switch (ubarActive) {
+            case 1: return 0xFF080E15;   // WhatsApp
+            case 2: return 0xFF000000;   // Instagram
+            default: return 0xFF1C1B1F;  // Messages, Téléphone
+        }
+    }
+
+    /** Haut du clavier à l'écran, ou -1 s'il est fermé. */
+    private int imeTop() {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                    Rect r = new Rect();
+                    w.getBoundsInScreen(r);
+                    return r.top;
+                }
+            }
+        } catch (Exception ignored) { }
+        return -1;
+    }
+
     private Rect ubarRect() {
         Rect b = barGeom();
-        return new Rect(0, b.bottom - dp(prefs.getInt("ubar_h", 78)), W, b.bottom);
+        int bottom = b.bottom;
+        if (ubarActive >= 3) {                       // Messages et Téléphone : la barre suit le clavier
+            int ime = imeTop();
+            if (ime > 0 && ime < bottom) bottom = ime;
+        }
+        return new Rect(0, bottom - dp(prefs.getInt("ubar_h", 78)), W, bottom);
+    }
+
+    /** Instagram : l'application DF Instagram si elle est installée, sinon la dernière vue. */
+    private String igTarget() {
+        String df = "com.dfinstagram.android";
+        try {
+            getPackageManager().getPackageInfo(df, 0);
+            return df;
+        } catch (Exception ignored) { }
+        return prefs.getString("ig_pkg", INSTA);
     }
 
     private void ubarTap(float fx) {
@@ -1636,7 +1671,7 @@ public class MaskService extends AccessibilityService {
 
     /** Messages Instagram : ouvre directement la boîte de réception, dans la bonne application. */
     private void ubarInstagram() {
-        String pkg = prefs.getString("ig_pkg", INSTA);
+        String pkg = igTarget();
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("instagram://direct-inbox"));
         i.setPackage(pkg);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -1713,28 +1748,39 @@ public class MaskService extends AccessibilityService {
         c.drawPath(v, p);
     }
 
-    /** Combiné téléphonique, dessiné en courbes. */
+    /** Combiné téléphonique (forme standard du téléphone), tracé en plein. */
     private void drawPhone(Canvas c, Rect g) {
-        Paint p = strokePaint();
-        int cx = g.centerX(), cy = g.centerY();
-        float s = dp(12);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(iconColor);
+        p.setStyle(Paint.Style.FILL);
+        float s = dp(1) * 0.8f;                       // 24 unités = 19 dp
+        float ox = g.centerX() - 12 * s, oy = g.centerY() - 12 * s;
         Path ph = new Path();
-        ph.moveTo(cx - s * 0.9f, cy - s * 0.95f);
-        ph.quadTo(cx - s * 1.05f, cy + s * 0.05f, cx - s * 0.2f, cy + s * 0.2f);
-        ph.quadTo(cx + s * 0.3f, cy + s * 0.35f, cx + s * 0.95f, cy + s * 0.95f);
-        ph.quadTo(cx + s * 1.05f, cy + s * 0.1f, cx + s * 0.9f, cy - s * 0.1f);
-        ph.quadTo(cx + s * 0.4f, cy - s * 0.85f, cx - s * 0.9f, cy - s * 0.95f);
+        ph.moveTo(ox + 6.620f * s, oy + 10.790f * s);
+        ph.cubicTo(ox + 8.060f * s, oy + 13.620f * s, ox + 10.380f * s, oy + 15.930f * s, ox + 13.210f * s, oy + 17.380f * s);
+        ph.lineTo(ox + 15.410f * s, oy + 15.180f * s);
+        ph.cubicTo(ox + 15.680f * s, oy + 14.910f * s, ox + 16.080f * s, oy + 14.820f * s, ox + 16.430f * s, oy + 14.940f * s);
+        ph.cubicTo(ox + 17.550f * s, oy + 15.310f * s, ox + 18.760f * s, oy + 15.510f * s, ox + 20.000f * s, oy + 15.510f * s);
+        ph.cubicTo(ox + 20.550f * s, oy + 15.510f * s, ox + 21.000f * s, oy + 15.960f * s, ox + 21.000f * s, oy + 16.510f * s);
+        ph.lineTo(ox + 21.000f * s, oy + 20.000f * s);
+        ph.cubicTo(ox + 21.000f * s, oy + 20.550f * s, ox + 20.550f * s, oy + 21.000f * s, ox + 20.000f * s, oy + 21.000f * s);
+        ph.cubicTo(ox + 10.610f * s, oy + 21.000f * s, ox + 3.000f * s, oy + 13.390f * s, ox + 3.000f * s, oy + 4.000f * s);
+        ph.cubicTo(ox + 3.000f * s, oy + 3.450f * s, ox + 3.450f * s, oy + 3.000f * s, ox + 4.000f * s, oy + 3.000f * s);
+        ph.lineTo(ox + 7.500f * s, oy + 3.000f * s);
+        ph.cubicTo(ox + 8.050f * s, oy + 3.000f * s, ox + 8.500f * s, oy + 3.450f * s, ox + 8.500f * s, oy + 4.000f * s);
+        ph.cubicTo(ox + 8.500f * s, oy + 5.250f * s, ox + 8.700f * s, oy + 6.450f * s, ox + 9.070f * s, oy + 7.570f * s);
+        ph.cubicTo(ox + 9.180f * s, oy + 7.920f * s, ox + 9.100f * s, oy + 8.310f * s, ox + 8.820f * s, oy + 8.590f * s);
+        ph.lineTo(ox + 6.620f * s, oy + 10.790f * s);
+        ph.close();
         c.drawPath(ph, p);
     }
 
     private void drawUnifiedBar(Canvas c, Rect g) {
-        int bg = maskColor("ubar");
-        boolean light = (Color.red(bg) * 0.299 + Color.green(bg) * 0.587 + Color.blue(bg) * 0.114) > 128;
-        int ink = light ? 0xFF4A4D52 : 0xFFE4E6EB;          // icônes inactives
-        int inkOn = light ? 0xFF000000 : 0xFFFFFFFF;        // icône active
-        int pillColor = light ? 0xFFFFFFFF : 0xFF3A3B3C;    // pastille de l'onglet actif
+        int ink = 0xFFE4E6EB;          // icônes inactives
+        int inkOn = 0xFFFFFFFF;        // icône active
+        int pillColor = 0xFF3A3B3C;    // pastille de l'onglet actif
         Paint line = new Paint();
-        line.setColor(light ? 0xFFB8BCC2 : 0xFF3A3B3C);
+        line.setColor(0xFF3A3B3C);
         c.drawRect(g.left, g.top, g.right, g.top + Math.max(1, dp(1) / 2), line);
         float w = g.width() / 4f;
         for (int i = 1; i <= 4; i++) {

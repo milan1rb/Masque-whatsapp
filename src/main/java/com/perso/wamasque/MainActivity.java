@@ -282,10 +282,11 @@ public class MainActivity extends Activity {
         help("Une seule barre en bas, qui remplace l'ancienne barre de WhatsApp. Elle apparaît "
                 + "sur la liste de WhatsApp, dans Instagram, dans Messages et dans Téléphone : "
                 + "Discussions WhatsApp, Messages Instagram, Messages, Téléphone. "
-                + "Dans WhatsApp et Instagram, elle disparaît dans une discussion.");
+                + "Dans WhatsApp et Instagram, elle disparaît dans une discussion. "
+                + "Son fond sombre change selon l'application. Dans Messages, elle reste au-dessus du clavier.");
         check("ubar_on", "Afficher la barre unique", true);
         number("ubar_h", 78, 30, 120, "Hauteur de la barre, en dp");
-        hex("ubar_color", "#D9DCE1", "Couleur de la barre (gris clair)");
+
         help("Pour la placer au pixel : touche « Personnaliser » sur Barre unique dans le "
                 + "panneau, comme pour les autres blocs.");
         title("Personnalisation");
