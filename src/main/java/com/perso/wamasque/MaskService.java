@@ -55,7 +55,7 @@ public class MaskService extends AccessibilityService {
     private static String lastLogMsg = "";
 
     private static final int COLOR_TEST = 0x88FF0000;
-    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "wheel"};
+    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop"};
     static final String DEFAULT_COLOR_MS = "#000000";
     static final String DEFAULT_COLOR_FO = "#242526";
     static final String MESSENGER = "com.facebook.orca";
@@ -78,9 +78,7 @@ public class MaskService extends AccessibilityService {
     private int ubarActive = 0;            // 1 = WhatsApp, 2 = Instagram, 0 = autre
     private long ubarTapTime = 0;          // anti-rebond des appuis
     private boolean igHome = false;        // Instagram : page d'accueil (« Pour vous »)
-    private float wheelAngle = 0;          // molette du Téléphone : angle des repères, en degrés
-    private float wheelDrag = 0, wheelLastY = 0;
-    private long wheelTabTime = 0;
+    private long phoneTabTime = 0;         // anti-rebond des onglets du Téléphone
     private long lastDumpTime = 0;
     private String launcherPkg = "";
     private int W = 1080, H = 2400;
@@ -364,7 +362,7 @@ public class MaskService extends AccessibilityService {
         else if (ubarActive == 4) ubarOn = prefs.getBoolean("ubar_on", true);
         else if (ubarActive == 3) {
             // Messages : la barre disparaît dans une conversation (champ de saisie en bas)
-            ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active);
+            ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active) && imeTop() < 0;
         }
         if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
@@ -1604,7 +1602,7 @@ public class MaskService extends AccessibilityService {
         switch (ubarActive) {
             case 1: return 0xFF080E15;   // WhatsApp
             case 2: return 0xFF000000;   // Instagram
-            case 3: return 0xFF000000;   // Messages
+            case 3: return 0xFF10131A;   // Messages
             default: return 0xFF1C1B20;  // Téléphone
         }
     }
@@ -1925,79 +1923,213 @@ public class MaskService extends AccessibilityService {
         return p;
     }
 
-    /** Molette du Téléphone : un demi-disque qui sort de l'écran à gauche, repères qui tournent. */
-    private void drawWheel(Canvas c, Rect g) {
-        float radius = dp(64);
-        float cx = -dp(42), cy = g.centerY();
-        c.save();
-        c.clipRect(g);
-        Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
-        body.setColor(0xFF2A2D33);
-        c.drawCircle(cx, cy, radius, body);
-        Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tick.setColor(0xFF8A8F98);
-        tick.setStrokeWidth(dp(2));
-        tick.setStrokeCap(Paint.Cap.ROUND);
-        for (int k = 0; k < 12; k++) {
-            double a = Math.toRadians(wheelAngle + k * 30);
-            float r1 = radius - dp(6), r2 = radius - dp(16);
-            c.drawLine(cx + r1 * (float) Math.cos(a), cy + r1 * (float) Math.sin(a),
-                    cx + r2 * (float) Math.cos(a), cy + r2 * (float) Math.sin(a), tick);
-        }
-        c.restore();
+    /** Haut du Téléphone : trois boutons (Clavier, Récents, Contacts) comme la barre du bas. */
+    private Rect ptopRect() {
+        int st = 0;
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id > 0) st = getResources().getDimensionPixelSize(id);
+        return new Rect(0, st, W, st + dp(56));
     }
 
-    /** Un geste vertical fait tourner la molette : chaque cran change d'onglet (Clavier, Récents, Contacts). */
-    private void wheelTouch(android.view.MotionEvent ev) {
-        switch (ev.getAction()) {
-            case android.view.MotionEvent.ACTION_DOWN:
-                wheelLastY = ev.getRawY();
-                wheelDrag = 0;
-                break;
-            case android.view.MotionEvent.ACTION_MOVE:
-                float dy = ev.getRawY() - wheelLastY;
-                wheelLastY = ev.getRawY();
-                wheelAngle += dy * 0.6f;
-                wheelDrag += dy;
-                if (Math.abs(wheelDrag) >= dp(40)) {
-                    dialerTab(wheelDrag < 0 ? 1 : -1);
-                    wheelDrag = 0;
-                }
-                if (canvas != null) canvas.invalidate();
-                break;
-            default:
-                break;
+    private void drawPhoneTop(Canvas c, Rect g) {
+        Paint bg = new Paint();
+        bg.setColor(0xFF1C1B20);
+        c.drawRect(g, bg);
+        float w = g.width() / 3f;
+        for (int i = 0; i < 3; i++) {
+            Rect cell = new Rect((int) (g.left + i * w), g.top, (int) (g.left + (i + 1) * w), g.bottom);
+            iconColor = 0xFFE4E6EB;
+            fillIcon(c, cell, i == 0 ? phos_top_keypad() : i == 1 ? phos_top_recents() : phos_top_contacts());
         }
+        iconColor = 0xFFFFFFFF;
     }
 
-    /** Passe à l'onglet voisin du Téléphone : 0 Clavier, 1 Récents, 2 Contacts. */
-    private void dialerTab(int step) {
+    private void phoneTopTap(float x) {
+        int slot = Math.max(0, Math.min(2, (int) (x / (W / 3f))));
+        dialerGo(slot);
+    }
+
+    /** Ouvre l'onglet du Téléphone : 0 Clavier, 1 Récents, 2 Contacts. */
+    private void dialerGo(int t) {
         long now = SystemClock.uptimeMillis();
-        if (now - wheelTabTime < 250) return;
+        if (now - phoneTabTime < 400) return;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
         String[][] labels = {
                 {"Clavier", "Keypad", "Dialpad"},
                 {"Récents", "Recents", "Journal des appels", "Call log"},
                 {"Contacts"}};
-        AccessibilityNodeInfo[] nodes = new AccessibilityNodeInfo[3];
-        int cur = -1;
-        for (int t = 0; t < 3; t++) {
-            for (String label : labels[t]) {
-                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(label)) {
-                    AccessibilityNodeInfo c = clickableNode(n);
-                    if (c == null || !c.isVisibleToUser()) continue;
-                    if (nodes[t] == null) nodes[t] = c;
-                    if (c.isSelected() || n.isSelected()) cur = t;
-                }
+        for (String label : labels[t]) {
+            for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(label)) {
+                AccessibilityNodeInfo c = clickableNode(n);
+                if (c == null || !c.isVisibleToUser()) continue;
+                phoneTabTime = now;
+                c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                return;
             }
         }
-        if (cur < 0) { log("Molette : onglet actuel du Téléphone inconnu"); return; }
-        int target = Math.max(0, Math.min(2, cur + step));
-        if (target == cur || nodes[target] == null) return;
-        wheelTabTime = now;
-        nodes[target].performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        log("Téléphone : onglet « " + labels[t][0] + " » introuvable");
     }
+
+    private Path phos_top_keypad() {
+        Path p = new Path();
+        p.moveTo(80.00f, 48.00f);
+        p.cubicTo(80.00f, 56.84f, 72.84f, 64.00f, 64.00f, 64.00f);
+        p.cubicTo(55.16f, 64.00f, 48.00f, 56.84f, 48.00f, 48.00f);
+        p.cubicTo(48.00f, 39.16f, 55.16f, 32.00f, 64.00f, 32.00f);
+        p.cubicTo(72.84f, 32.00f, 80.00f, 39.16f, 80.00f, 48.00f);
+        p.close();
+        p.moveTo(128.00f, 32.00f);
+        p.cubicTo(119.16f, 32.00f, 112.00f, 39.16f, 112.00f, 48.00f);
+        p.cubicTo(112.00f, 56.84f, 119.16f, 64.00f, 128.00f, 64.00f);
+        p.cubicTo(136.84f, 64.00f, 144.00f, 56.84f, 144.00f, 48.00f);
+        p.cubicTo(144.00f, 39.16f, 136.84f, 32.00f, 128.00f, 32.00f);
+        p.close();
+        p.moveTo(192.00f, 64.00f);
+        p.cubicTo(200.84f, 64.00f, 208.00f, 56.84f, 208.00f, 48.00f);
+        p.cubicTo(208.00f, 39.16f, 200.84f, 32.00f, 192.00f, 32.00f);
+        p.cubicTo(183.16f, 32.00f, 176.00f, 39.16f, 176.00f, 48.00f);
+        p.cubicTo(176.00f, 56.84f, 183.16f, 64.00f, 192.00f, 64.00f);
+        p.close();
+        p.moveTo(64.00f, 88.00f);
+        p.cubicTo(55.16f, 88.00f, 48.00f, 95.16f, 48.00f, 104.00f);
+        p.cubicTo(48.00f, 112.84f, 55.16f, 120.00f, 64.00f, 120.00f);
+        p.cubicTo(72.84f, 120.00f, 80.00f, 112.84f, 80.00f, 104.00f);
+        p.cubicTo(80.00f, 95.16f, 72.84f, 88.00f, 64.00f, 88.00f);
+        p.close();
+        p.moveTo(128.00f, 88.00f);
+        p.cubicTo(119.16f, 88.00f, 112.00f, 95.16f, 112.00f, 104.00f);
+        p.cubicTo(112.00f, 112.84f, 119.16f, 120.00f, 128.00f, 120.00f);
+        p.cubicTo(136.84f, 120.00f, 144.00f, 112.84f, 144.00f, 104.00f);
+        p.cubicTo(144.00f, 95.16f, 136.84f, 88.00f, 128.00f, 88.00f);
+        p.close();
+        p.moveTo(192.00f, 88.00f);
+        p.cubicTo(183.16f, 88.00f, 176.00f, 95.16f, 176.00f, 104.00f);
+        p.cubicTo(176.00f, 112.84f, 183.16f, 120.00f, 192.00f, 120.00f);
+        p.cubicTo(200.84f, 120.00f, 208.00f, 112.84f, 208.00f, 104.00f);
+        p.cubicTo(208.00f, 95.16f, 200.84f, 88.00f, 192.00f, 88.00f);
+        p.close();
+        p.moveTo(64.00f, 144.00f);
+        p.cubicTo(55.16f, 144.00f, 48.00f, 151.16f, 48.00f, 160.00f);
+        p.cubicTo(48.00f, 168.84f, 55.16f, 176.00f, 64.00f, 176.00f);
+        p.cubicTo(72.84f, 176.00f, 80.00f, 168.84f, 80.00f, 160.00f);
+        p.cubicTo(80.00f, 151.16f, 72.84f, 144.00f, 64.00f, 144.00f);
+        p.close();
+        p.moveTo(128.00f, 144.00f);
+        p.cubicTo(119.16f, 144.00f, 112.00f, 151.16f, 112.00f, 160.00f);
+        p.cubicTo(112.00f, 168.84f, 119.16f, 176.00f, 128.00f, 176.00f);
+        p.cubicTo(136.84f, 176.00f, 144.00f, 168.84f, 144.00f, 160.00f);
+        p.cubicTo(144.00f, 151.16f, 136.84f, 144.00f, 128.00f, 144.00f);
+        p.close();
+        p.moveTo(128.00f, 200.00f);
+        p.cubicTo(119.16f, 200.00f, 112.00f, 207.16f, 112.00f, 216.00f);
+        p.cubicTo(112.00f, 224.84f, 119.16f, 232.00f, 128.00f, 232.00f);
+        p.cubicTo(136.84f, 232.00f, 144.00f, 224.84f, 144.00f, 216.00f);
+        p.cubicTo(144.00f, 207.16f, 136.84f, 200.00f, 128.00f, 200.00f);
+        p.close();
+        p.moveTo(192.00f, 144.00f);
+        p.cubicTo(183.16f, 144.00f, 176.00f, 151.16f, 176.00f, 160.00f);
+        p.cubicTo(176.00f, 168.84f, 183.16f, 176.00f, 192.00f, 176.00f);
+        p.cubicTo(200.84f, 176.00f, 208.00f, 168.84f, 208.00f, 160.00f);
+        p.cubicTo(208.00f, 151.16f, 200.84f, 144.00f, 192.00f, 144.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_top_recents() {
+        Path p = new Path();
+        p.moveTo(136.00f, 80.00f);
+        p.lineTo(136.00f, 123.47f);
+        p.lineTo(172.12f, 145.14f);
+        p.cubicTo(175.91f, 147.42f, 177.14f, 152.33f, 174.86f, 156.12f);
+        p.cubicTo(172.58f, 159.91f, 167.67f, 161.14f, 163.88f, 158.86f);
+        p.lineTo(123.88f, 134.86f);
+        p.cubicTo(121.47f, 133.41f, 120.00f, 130.81f, 120.00f, 128.00f);
+        p.lineTo(120.00f, 80.00f);
+        p.cubicTo(120.00f, 75.58f, 123.58f, 72.00f, 128.00f, 72.00f);
+        p.cubicTo(132.42f, 72.00f, 136.00f, 75.58f, 136.00f, 80.00f);
+        p.close();
+        p.moveTo(128.00f, 32.00f);
+        p.cubicTo(102.51f, 31.94f, 78.05f, 42.07f, 60.08f, 60.15f);
+        p.cubicTo(52.81f, 67.51f, 46.35f, 74.59f, 40.00f, 82.00f);
+        p.lineTo(40.00f, 64.00f);
+        p.cubicTo(40.00f, 59.58f, 36.42f, 56.00f, 32.00f, 56.00f);
+        p.cubicTo(27.58f, 56.00f, 24.00f, 59.58f, 24.00f, 64.00f);
+        p.lineTo(24.00f, 104.00f);
+        p.cubicTo(24.00f, 108.42f, 27.58f, 112.00f, 32.00f, 112.00f);
+        p.lineTo(72.00f, 112.00f);
+        p.cubicTo(76.42f, 112.00f, 80.00f, 108.42f, 80.00f, 104.00f);
+        p.cubicTo(80.00f, 99.58f, 76.42f, 96.00f, 72.00f, 96.00f);
+        p.lineTo(49.00f, 96.00f);
+        p.cubicTo(56.15f, 87.58f, 63.27f, 79.65f, 71.39f, 71.43f);
+        p.cubicTo(102.42f, 40.40f, 152.65f, 40.16f, 183.98f, 70.89f);
+        p.cubicTo(215.31f, 101.62f, 216.03f, 151.84f, 185.61f, 183.47f);
+        p.cubicTo(155.18f, 215.09f, 104.96f, 216.30f, 73.05f, 186.18f);
+        p.cubicTo(69.84f, 183.14f, 64.77f, 183.29f, 61.73f, 186.50f);
+        p.cubicTo(58.69f, 189.71f, 58.84f, 194.78f, 62.05f, 197.82f);
+        p.cubicTo(93.39f, 227.40f, 140.61f, 232.46f, 177.52f, 210.21f);
+        p.cubicTo(214.42f, 187.95f, 231.97f, 143.82f, 220.43f, 102.30f);
+        p.cubicTo(208.90f, 60.77f, 171.10f, 32.03f, 128.00f, 32.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_top_contacts() {
+        Path p = new Path();
+        p.moveTo(83.19f, 174.40f);
+        p.cubicTo(84.89f, 175.68f, 87.02f, 176.22f, 89.13f, 175.92f);
+        p.cubicTo(91.23f, 175.62f, 93.13f, 174.50f, 94.40f, 172.80f);
+        p.cubicTo(104.22f, 159.71f, 119.63f, 152.00f, 136.00f, 152.00f);
+        p.cubicTo(152.37f, 152.00f, 167.78f, 159.71f, 177.60f, 172.80f);
+        p.cubicTo(180.25f, 176.33f, 185.27f, 177.05f, 188.80f, 174.40f);
+        p.cubicTo(192.33f, 171.75f, 193.05f, 166.73f, 190.40f, 163.20f);
+        p.cubicTo(183.32f, 153.70f, 173.87f, 146.22f, 163.00f, 141.51f);
+        p.cubicTo(175.19f, 130.38f, 179.29f, 112.90f, 173.32f, 97.51f);
+        p.cubicTo(167.35f, 82.11f, 152.54f, 71.97f, 136.03f, 71.97f);
+        p.cubicTo(119.52f, 71.97f, 104.71f, 82.11f, 98.74f, 97.51f);
+        p.cubicTo(92.77f, 112.90f, 96.87f, 130.38f, 109.06f, 141.51f);
+        p.cubicTo(98.17f, 146.22f, 88.70f, 153.69f, 81.60f, 163.20f);
+        p.cubicTo(78.95f, 166.73f, 79.66f, 171.75f, 83.19f, 174.40f);
+        p.close();
+        p.moveTo(112.00f, 112.00f);
+        p.cubicTo(112.00f, 98.75f, 122.75f, 88.00f, 136.00f, 88.00f);
+        p.cubicTo(149.25f, 88.00f, 160.00f, 98.75f, 160.00f, 112.00f);
+        p.cubicTo(160.00f, 125.25f, 149.25f, 136.00f, 136.00f, 136.00f);
+        p.cubicTo(122.75f, 136.00f, 112.00f, 125.25f, 112.00f, 112.00f);
+        p.close();
+        p.moveTo(208.00f, 24.00f);
+        p.lineTo(64.00f, 24.00f);
+        p.cubicTo(55.16f, 24.00f, 48.00f, 31.16f, 48.00f, 40.00f);
+        p.lineTo(48.00f, 64.00f);
+        p.lineTo(32.00f, 64.00f);
+        p.cubicTo(27.58f, 64.00f, 24.00f, 67.58f, 24.00f, 72.00f);
+        p.cubicTo(24.00f, 76.42f, 27.58f, 80.00f, 32.00f, 80.00f);
+        p.lineTo(48.00f, 80.00f);
+        p.lineTo(48.00f, 120.00f);
+        p.lineTo(32.00f, 120.00f);
+        p.cubicTo(27.58f, 120.00f, 24.00f, 123.58f, 24.00f, 128.00f);
+        p.cubicTo(24.00f, 132.42f, 27.58f, 136.00f, 32.00f, 136.00f);
+        p.lineTo(48.00f, 136.00f);
+        p.lineTo(48.00f, 176.00f);
+        p.lineTo(32.00f, 176.00f);
+        p.cubicTo(27.58f, 176.00f, 24.00f, 179.58f, 24.00f, 184.00f);
+        p.cubicTo(24.00f, 188.42f, 27.58f, 192.00f, 32.00f, 192.00f);
+        p.lineTo(48.00f, 192.00f);
+        p.lineTo(48.00f, 216.00f);
+        p.cubicTo(48.00f, 224.84f, 55.16f, 232.00f, 64.00f, 232.00f);
+        p.lineTo(208.00f, 232.00f);
+        p.cubicTo(216.84f, 232.00f, 224.00f, 224.84f, 224.00f, 216.00f);
+        p.lineTo(224.00f, 40.00f);
+        p.cubicTo(224.00f, 31.16f, 216.84f, 24.00f, 208.00f, 24.00f);
+        p.close();
+        p.moveTo(208.00f, 216.00f);
+        p.lineTo(64.00f, 216.00f);
+        p.lineTo(64.00f, 40.00f);
+        p.lineTo(208.00f, 40.00f);
+        p.close();
+        return p;
+    }
+
 
     private void drawUnifiedBar(Canvas c, Rect g) {
         int ink = 0xFFE4E6EB;          // icônes inactives
@@ -2500,7 +2632,12 @@ public class MaskService extends AccessibilityService {
             int bottom = igBarTop();                                      // jusqu'à la barre du bas
             if (bottom > top + dp(20)) want.put("ig1", new Rect(0, top, W, bottom));
         }
-        if (igHome && !igChat) want.put("ig2", new Rect(0, 0, W, (int) (H * 0.36f)));   // haut de l'accueil
+        if (igHome && !igChat) {
+            // accueil : header et stories à gauche, zone du fil sous les icônes du haut ;
+            // le cœur et l'avion en haut à droite restent accessibles
+            want.put("ig2", new Rect(0, (int) (H * 0.025f), (int) (W * 0.49f), (int) (H * 0.85f)));
+            want.put("ig3", new Rect((int) (W * 0.49f), (int) (H * 0.2f), W, (int) (H * 0.85f)));
+        }
         showMasks(want, 0);
         schedule(120);
     }
@@ -2910,8 +3047,8 @@ public class MaskService extends AccessibilityService {
                     float rad = g.width() > g.height() * 1.4f
                             ? g.height() / 2f : Math.min(g.width(), g.height()) * 0.30f;
                     c.drawRoundRect(g.left, g.top, g.right, g.bottom, rad, rad, paint);
-                } else if (e.getKey().equals("wheel")) {
-                    drawWheel(c, g);
+                } else if (e.getKey().equals("ptop")) {
+                    drawPhoneTop(c, g);
                 } else {
                     c.drawRect(g.left, g.top, g.right, g.bottom, paint);
                     drawIcons(c, e.getKey(), g);
@@ -2997,7 +3134,7 @@ public class MaskService extends AccessibilityService {
         boolean tab = key.equals("actus") || key.equals("commu")
                 || key.equals("disctxt") || key.equals("appelstxt");
         int m = (key.startsWith("fb") || key.startsWith("fo") || key.startsWith("ms")
-                || key.startsWith("ig") || key.equals("ubar") || key.equals("wheel"))
+                || key.startsWith("ig") || key.equals("ubar") || key.equals("ptop"))
                 ? 0 : prefs.getInt("margin", 8);   // marge permanente, réglable
         Rect g = tab ? new Rect(r.left - m, r.top + dp(1), r.right + m, r.bottom + m)
                      : new Rect(r.left - m, r.top - m, r.right + m, r.bottom + m);
@@ -3117,9 +3254,9 @@ public class MaskService extends AccessibilityService {
     // les petites fenêtres ci-dessous ne servent plus qu'à bloquer le toucher.
     private void showMasks(Map<String, Rect> want0, int unusedColor) {
         if (wm == null) return;
-        if (ubarActive == 4 && prefs.getBoolean("wheel_on", true)) {
+        if (ubarActive == 4) {
             want0 = new HashMap<>(want0);
-            want0.put("wheel", new Rect(0, H / 2 - dp(80), dp(24), H / 2 + dp(80)));
+            want0.put("ptop", ptopRect());
         }
         if (ubarOn) {
             // la barre unique remplace l'ancienne barre de WhatsApp (onglets du bas)
@@ -3200,8 +3337,8 @@ public class MaskService extends AccessibilityService {
                     if (ev.getAction() == android.view.MotionEvent.ACTION_UP) ubarTap(ev.getRawX());
                     return true;
                 });
-                else if (key.equals("wheel")) v.setOnTouchListener((vv, ev) -> {
-                    wheelTouch(ev);
+                else if (key.equals("ptop")) v.setOnTouchListener((vv, ev) -> {
+                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) phoneTopTap(ev.getRawX());
                     return true;
                 });
                 else if (key.equals("fobar")) v.setOnTouchListener((vv, ev) -> {
