@@ -358,6 +358,10 @@ public class MaskService extends AccessibilityService {
         }
         String pkg = String.valueOf(active.getPackageName());
         ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3 : (isDialer(pkg) ? 4 : 0)));
+        if (ubarActive != 0 && !warmStarted) {
+            final int fam = ubarActive;
+            handler.postDelayed(() -> warmUpApps(fam), 1000);   // TEST
+        }
         if (ubarActive == 0) ubarOn = false;
         else if (ubarActive == 4) ubarOn = prefs.getBoolean("ubar_on", true);
         else if (ubarActive == 3) {
@@ -2601,6 +2605,47 @@ public class MaskService extends AccessibilityService {
     // Le cache part du titre « Suggestions » et descend jusqu'à la barre du bas.
 
     private long igCheck = 0;
+    private boolean warmStarted = false;   // TEST : préchargement des 4 applications, une seule fois
+
+    /** TEST : après l'ouverture d'une des 4 applications, ouvre les 3 autres en arrière-plan puis revient. */
+    private void warmUpApps(int family) {
+        if (warmStarted) return;
+        warmStarted = true;
+        List<String> targets = new ArrayList<>();
+        String wa = null;
+        for (String w : new String[]{"com.whatsapp", "com.whatsapp.w4b"}) {
+            try { getPackageManager().getPackageInfo(w, 0); wa = w; break; } catch (Exception ignored) { }
+        }
+        String sms = null, dialer = null;
+        try {
+            android.content.pm.ResolveInfo r = getPackageManager().resolveActivity(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), 0);
+            if (r != null) sms = r.activityInfo.packageName;
+        } catch (Exception ignored) { }
+        try {
+            android.content.pm.ResolveInfo r = getPackageManager().resolveActivity(
+                    new Intent(Intent.ACTION_DIAL), 0);
+            if (r != null) dialer = r.activityInfo.packageName;
+        } catch (Exception ignored) { }
+        if (family != 1 && wa != null) targets.add(wa);
+        if (family != 2) targets.add(igTarget());
+        if (family != 3 && sms != null) targets.add(sms);
+        if (family != 4 && dialer != null) targets.add(dialer);
+        log("Préchargement : " + targets);
+        warmNext(targets, 0);
+    }
+
+    private void warmNext(List<String> t, int i) {
+        if (i >= t.size()) return;
+        Intent in = getPackageManager().getLaunchIntentForPackage(t.get(i));
+        if (in == null) { warmNext(t, i + 1); return; }
+        in.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        try { startActivity(in); } catch (Exception e) { warmNext(t, i + 1); return; }
+        handler.postDelayed(() -> {
+            performGlobalAction(GLOBAL_ACTION_BACK);      // on revient à l'application ouverte
+            handler.postDelayed(() -> warmNext(t, i + 1), 700);
+        }, 1500);
+    }
     private long igCachesAt = 0;                 // dernier calcul complet des caches Instagram
     private Map<String, Rect> igLastWant = null;
     private Rect igSugg = null;
