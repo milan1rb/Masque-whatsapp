@@ -283,7 +283,7 @@ public class MainActivity extends Activity {
                 + "sur la liste de WhatsApp, dans Instagram, dans Messages et dans Téléphone : "
                 + "Discussions WhatsApp, Messages Instagram, Messages, Téléphone. "
                 + "Dans WhatsApp et Instagram, elle disparaît dans une discussion. "
-                + "Son fond sombre change selon l'application. Dans Messages, elle reste au-dessus du clavier.");
+                + "Son fond sombre change selon l'application. Dans Messages, elle disparaît dans une conversation.");
         check("ubar_on", "Afficher la barre unique", true);
         number("ubar_h", 78, 30, 120, "Hauteur de la barre, en dp");
 

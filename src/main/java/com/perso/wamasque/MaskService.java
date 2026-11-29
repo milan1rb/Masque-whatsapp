@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.Matrix;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Color;
@@ -356,7 +357,11 @@ public class MaskService extends AccessibilityService {
         String pkg = String.valueOf(active.getPackageName());
         ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3 : (isDialer(pkg) ? 4 : 0)));
         if (ubarActive == 0) ubarOn = false;
-        else if (ubarActive >= 3) ubarOn = prefs.getBoolean("ubar_on", true);
+        else if (ubarActive == 4) ubarOn = prefs.getBoolean("ubar_on", true);
+        else if (ubarActive == 3) {
+            // Messages : la barre disparaît dans une conversation (champ de saisie en bas)
+            ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active);
+        }
         if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
         }
@@ -1595,7 +1600,8 @@ public class MaskService extends AccessibilityService {
         switch (ubarActive) {
             case 1: return 0xFF080E15;   // WhatsApp
             case 2: return 0xFF000000;   // Instagram
-            default: return 0xFF1C1B1F;  // Messages, Téléphone
+            case 3: return 0xFF000000;   // Messages
+            default: return 0xFF1C1B20;  // Téléphone
         }
     }
 
@@ -1775,6 +1781,146 @@ public class MaskService extends AccessibilityService {
         c.drawPath(ph, p);
     }
 
+    /** Icône Phosphor (viewBox 256), dessinée en plein, centrée dans sa case. */
+    private void fillIcon(Canvas c, Rect g, Path p) {
+        float s = dp(1) * 24f / 256f;                 // icône de 24 dp
+        Matrix m = new Matrix();
+        m.setScale(s, s);
+        m.postTranslate(g.centerX() - 128 * s, g.centerY() - 128 * s);
+        p.transform(m);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(iconColor);
+        paint.setStyle(Paint.Style.FILL);
+        c.drawPath(p, paint);
+    }
+
+    private Path phos_chat() {
+        Path p = new Path();
+        p.moveTo(128.00f, 24.00f);
+        p.cubicTo(91.48f, 23.99f, 57.63f, 43.14f, 38.82f, 74.45f);
+        p.cubicTo(20.02f, 105.76f, 19.01f, 144.64f, 36.18f, 176.88f);
+        p.lineTo(24.83f, 210.93f);
+        p.cubicTo(22.91f, 216.68f, 24.41f, 223.02f, 28.69f, 227.31f);
+        p.cubicTo(32.98f, 231.59f, 39.32f, 233.09f, 45.07f, 231.17f);
+        p.lineTo(79.12f, 219.82f);
+        p.cubicTo(117.33f, 240.14f, 164.12f, 234.68f, 196.63f, 206.11f);
+        p.cubicTo(229.13f, 177.53f, 240.54f, 131.82f, 225.28f, 91.33f);
+        p.cubicTo(210.02f, 50.83f, 171.27f, 24.02f, 128.00f, 24.00f);
+        p.close();
+        p.moveTo(128.00f, 216.00f);
+        p.cubicTo(112.53f, 216.01f, 97.33f, 211.94f, 83.94f, 204.19f);
+        p.cubicTo(81.96f, 203.04f, 79.58f, 202.80f, 77.40f, 203.52f);
+        p.lineTo(40.00f, 216.00f);
+        p.lineTo(52.47f, 178.60f);
+        p.cubicTo(53.20f, 176.43f, 52.96f, 174.04f, 51.81f, 172.06f);
+        p.cubicTo(31.87f, 137.58f, 37.57f, 94.00f, 65.72f, 65.81f);
+        p.cubicTo(93.87f, 37.63f, 137.44f, 31.87f, 171.95f, 51.77f);
+        p.cubicTo(206.46f, 71.67f, 223.29f, 112.27f, 212.99f, 150.75f);
+        p.cubicTo(202.70f, 189.23f, 167.83f, 215.99f, 128.00f, 216.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_plane() {
+        Path p = new Path();
+        p.moveTo(227.32f, 28.68f);
+        p.cubicTo(223.22f, 24.59f, 217.23f, 23.03f, 211.66f, 24.60f);
+        p.lineTo(211.51f, 24.60f);
+        p.lineTo(19.57f, 82.84f);
+        p.cubicTo(13.19f, 84.68f, 8.61f, 90.27f, 8.06f, 96.88f);
+        p.cubicTo(7.50f, 103.50f, 11.09f, 109.77f, 17.08f, 112.64f);
+        p.lineTo(102.00f, 154.00f);
+        p.lineTo(143.30f, 238.87f);
+        p.cubicTo(145.92f, 244.47f, 151.56f, 248.03f, 157.74f, 248.00f);
+        p.cubicTo(158.20f, 248.00f, 158.66f, 247.98f, 159.12f, 247.94f);
+        p.cubicTo(165.73f, 247.40f, 171.32f, 242.81f, 173.12f, 236.43f);
+        p.lineTo(231.32f, 44.49f);
+        p.cubicTo(231.32f, 44.44f, 231.32f, 44.39f, 231.32f, 44.34f);
+        p.cubicTo(232.91f, 38.78f, 231.39f, 32.79f, 227.32f, 28.68f);
+        p.close();
+        p.moveTo(157.83f, 231.85f);
+        p.lineTo(157.78f, 231.99f);
+        p.lineTo(157.78f, 231.92f);
+        p.lineTo(117.72f, 149.62f);
+        p.lineTo(165.72f, 101.62f);
+        p.cubicTo(168.71f, 98.47f, 168.64f, 93.52f, 165.58f, 90.45f);
+        p.cubicTo(162.51f, 87.39f, 157.56f, 87.32f, 154.41f, 90.31f);
+        p.lineTo(106.41f, 138.31f);
+        p.lineTo(24.08f, 98.25f);
+        p.lineTo(24.01f, 98.25f);
+        p.lineTo(24.15f, 98.25f);
+        p.lineTo(216.00f, 40.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_mail() {
+        Path p = new Path();
+        p.moveTo(224.00f, 48.00f);
+        p.lineTo(32.00f, 48.00f);
+        p.cubicTo(27.58f, 48.00f, 24.00f, 51.58f, 24.00f, 56.00f);
+        p.lineTo(24.00f, 192.00f);
+        p.cubicTo(24.00f, 200.84f, 31.16f, 208.00f, 40.00f, 208.00f);
+        p.lineTo(216.00f, 208.00f);
+        p.cubicTo(224.84f, 208.00f, 232.00f, 200.84f, 232.00f, 192.00f);
+        p.lineTo(232.00f, 56.00f);
+        p.cubicTo(232.00f, 51.58f, 228.42f, 48.00f, 224.00f, 48.00f);
+        p.close();
+        p.moveTo(203.43f, 64.00f);
+        p.lineTo(128.00f, 133.15f);
+        p.lineTo(52.57f, 64.00f);
+        p.close();
+        p.moveTo(216.00f, 192.00f);
+        p.lineTo(40.00f, 192.00f);
+        p.lineTo(40.00f, 74.19f);
+        p.lineTo(122.59f, 149.90f);
+        p.cubicTo(125.65f, 152.71f, 130.35f, 152.71f, 133.41f, 149.90f);
+        p.lineTo(216.00f, 74.19f);
+        p.lineTo(216.00f, 192.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_phone() {
+        Path p = new Path();
+        p.moveTo(222.37f, 158.46f);
+        p.lineTo(175.26f, 137.35f);
+        p.lineTo(175.13f, 137.29f);
+        p.cubicTo(170.16f, 135.16f, 164.46f, 135.69f, 159.96f, 138.69f);
+        p.cubicTo(159.70f, 138.86f, 159.45f, 139.05f, 159.21f, 139.25f);
+        p.lineTo(134.87f, 160.00f);
+        p.cubicTo(119.45f, 152.51f, 103.53f, 136.71f, 96.04f, 121.49f);
+        p.lineTo(116.82f, 96.78f);
+        p.cubicTo(117.02f, 96.53f, 117.21f, 96.28f, 117.39f, 96.01f);
+        p.cubicTo(120.32f, 91.53f, 120.82f, 85.87f, 118.71f, 80.95f);
+        p.lineTo(118.71f, 80.83f);
+        p.lineTo(97.54f, 33.64f);
+        p.cubicTo(94.72f, 27.13f, 87.96f, 23.26f, 80.92f, 24.12f);
+        p.cubicTo(52.89f, 27.81f, 31.95f, 51.73f, 32.00f, 80.00f);
+        p.cubicTo(32.00f, 159.40f, 96.60f, 224.00f, 176.00f, 224.00f);
+        p.cubicTo(204.27f, 224.05f, 228.19f, 203.11f, 231.88f, 175.08f);
+        p.cubicTo(232.74f, 168.05f, 228.87f, 161.28f, 222.37f, 158.46f);
+        p.close();
+        p.moveTo(176.00f, 208.00f);
+        p.cubicTo(105.34f, 207.92f, 48.08f, 150.66f, 48.00f, 80.00f);
+        p.cubicTo(47.92f, 59.80f, 62.85f, 42.68f, 82.87f, 40.00f);
+        p.cubicTo(82.87f, 40.04f, 82.87f, 40.08f, 82.87f, 40.12f);
+        p.lineTo(103.87f, 87.12f);
+        p.lineTo(83.20f, 111.86f);
+        p.cubicTo(82.99f, 112.10f, 82.80f, 112.36f, 82.63f, 112.63f);
+        p.cubicTo(79.57f, 117.33f, 79.19f, 123.28f, 81.63f, 128.33f);
+        p.cubicTo(90.69f, 146.86f, 109.36f, 165.39f, 128.09f, 174.44f);
+        p.cubicTo(133.17f, 176.86f, 139.16f, 176.42f, 143.84f, 173.30f);
+        p.cubicTo(144.10f, 173.13f, 144.34f, 172.94f, 144.58f, 172.74f);
+        p.lineTo(168.89f, 152.00f);
+        p.lineTo(215.89f, 173.05f);
+        p.lineTo(215.89f, 173.05f);
+        p.cubicTo(215.89f, 173.05f, 215.97f, 173.05f, 216.00f, 173.05f);
+        p.cubicTo(213.35f, 193.10f, 196.23f, 208.07f, 176.00f, 208.00f);
+        p.close();
+        return p;
+    }
+
     private void drawUnifiedBar(Canvas c, Rect g) {
         int ink = 0xFFE4E6EB;          // icônes inactives
         int inkOn = 0xFFFFFFFF;        // icône active
@@ -1794,10 +1940,7 @@ public class MaskService extends AccessibilityService {
                         cell.centerX() + pw, cell.centerY() + ph, ph, ph, pill);
             }
             iconColor = active ? inkOn : ink;
-            if (i == 1) drawChat(c, cell, active);
-            else if (i == 2) drawPlane(c, cell);
-            else if (i == 3) drawEnvelope(c, cell);
-            else drawPhone(c, cell);
+            fillIcon(c, cell, i == 1 ? phos_chat() : i == 2 ? phos_plane() : i == 3 ? phos_mail() : phos_phone());
             iconColor = 0xFFFFFFFF;
         }
     }
