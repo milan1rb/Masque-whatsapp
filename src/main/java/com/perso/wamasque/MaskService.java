@@ -55,7 +55,7 @@ public class MaskService extends AccessibilityService {
     private static String lastLogMsg = "";
 
     private static final int COLOR_TEST = 0x88FF0000;
-    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop"};
+    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14"};
     static final String DEFAULT_COLOR_MS = "#000000";
     static final String DEFAULT_COLOR_FO = "#242526";
     static final String MESSENGER = "com.facebook.orca";
@@ -1603,7 +1603,7 @@ public class MaskService extends AccessibilityService {
             case 1: return 0xFF080E15;   // WhatsApp
             case 2: return 0xFF000000;   // Instagram
             case 3: return 0xFF10131A;   // Messages
-            default: return 0xFF1C1B20;  // Téléphone
+            default: return 0xFF000000;  // Téléphone
         }
     }
 
@@ -1706,6 +1706,7 @@ public class MaskService extends AccessibilityService {
     }
 
     private void ubarPhone() {
+        if (ubarActive == 4) { dialerGo(1); return; }   // dans le Téléphone, ce bouton ouvre Récents
         Intent i = new Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(i);
@@ -1928,25 +1929,24 @@ public class MaskService extends AccessibilityService {
         int st = 0;
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         if (id > 0) st = getResources().getDimensionPixelSize(id);
-        return new Rect(0, st, W, st + dp(56));
+        return new Rect(0, st, dp(112), st + dp(56));
     }
 
     private void drawPhoneTop(Canvas c, Rect g) {
         Paint bg = new Paint();
-        bg.setColor(0xFF1C1B20);
+        bg.setColor(0xFF000000);
         c.drawRect(g, bg);
-        float w = g.width() / 3f;
-        for (int i = 0; i < 3; i++) {
+        float w = g.width() / 2f;
+        for (int i = 0; i < 2; i++) {
             Rect cell = new Rect((int) (g.left + i * w), g.top, (int) (g.left + (i + 1) * w), g.bottom);
             iconColor = 0xFFE4E6EB;
-            fillIcon(c, cell, i == 0 ? phos_top_keypad() : i == 1 ? phos_top_recents() : phos_top_contacts());
+            fillIcon(c, cell, i == 0 ? phos_top_keypad() : phos_top_contacts());
         }
         iconColor = 0xFFFFFFFF;
     }
 
     private void phoneTopTap(float x) {
-        int slot = Math.max(0, Math.min(2, (int) (x / (W / 3f))));
-        dialerGo(slot);
+        dialerGo(x < dp(56) ? 0 : 2);            // gauche : Clavier, droite : Contacts
     }
 
     /** Ouvre l'onglet du Téléphone : 0 Clavier, 1 Récents, 2 Contacts. */
@@ -2585,6 +2585,192 @@ public class MaskService extends AccessibilityService {
 
     private boolean igChat = false;
 
+    /** Caches d'Instagram repris de l'ancienne application DF Instagram. */
+    private void igCaches(List<Item> items, Map<String, Rect> want) {
+        boolean chat = igChat;
+        if (!chat && recentPage(items)) {
+            // page « Récent » : haut (flèche, recherche, titre) et colonne de droite
+            want.put("ig4", maskTopRectIg());
+            want.put("ig5", maskRightRectIg());
+        }
+        Rect menu = menuActionRect(items);
+        if (!menu.isEmpty()) want.put("ig6", menu);
+        Rect notif = notifRect(items);
+        if (!notif.isEmpty()) want.put("ig7", notif);
+        Rect sugg = suggRect(items);
+        if (!sugg.isEmpty()) want.put("ig8", sugg);
+        if (!chat) {
+            Rect reel = reelRect(items);
+            if (!reel.isEmpty()) want.put("ig9", reel);
+        } else {
+            want.put("ig10", pxRectIg("chat", 480, 149, 600, 112));    // nom et photo, en haut d'une conversation
+            List<Rect> pics = chatPicRects(items);
+            for (int i = 0; i < pics.size() && i < 4; i++) want.put("ig" + (11 + i), pics.get(i));
+        }
+    }
+
+    private Rect maskTopRectIg() {
+        return new Rect(0, dp(18), W, dp(115));
+    }
+
+    private Rect maskRightRectIg() {
+        int w = dp(58);
+        int top = dp(115);
+        int bottom = H - dp(110);
+        return new Rect(W - w, top, W, bottom);
+    }
+
+    private Rect pxRectIg(String p, int dx, int dy, int dw, int dh) {
+        return new Rect(dx - dw / 2, dy - dh / 2, dx + dw / 2, dy + dh / 2);
+    }
+
+    /** La page « Récent » : titre « Récent » et champ de recherche ou « Voir tout », hors galerie. */
+    private boolean recentPage(List<Item> items) {
+        String title = null, gallery = null;
+        boolean field = false;
+        for (Item it : items) {
+            if (!it.visible || it.r.isEmpty()) continue;
+            String s = (it.text + " " + it.desc).toLowerCase(Locale.ROOT).trim();
+            if (it.r.centerY() < H - dp(150)
+                    && (s.contains("appareil photo") || s.contains("galerie")
+                        || s.contains("gallery") || s.contains("pellicule"))) {
+                gallery = s;
+            }
+            if (it.r.centerY() > H * 0.35) continue;
+            if (it.node.isEditable()) field = true;
+            if (s.equals("voir tout") || s.equals("see all") || s.equals("tout voir")) field = true;
+            if (s.equals("récent") || s.equals("recent")) title = it.text + it.desc;
+        }
+        if (title != null && gallery != null) return false;
+        if (title != null && !field) return false;
+        return title != null;
+    }
+
+    private Rect menuActionRect(List<Item> items) {
+        boolean page = false;
+        Rect label = null;
+        for (Item it : items) {
+            if (!it.visible || it.r.isEmpty()) continue;
+            if (it.r.centerY() > H - dp(150)) continue;
+            String s = (it.text + " " + it.desc).toLowerCase(Locale.ROOT).trim();
+            if (s.contains("sourdine") || s.contains("confidentialité")
+                    || s.contains("thème") || s.contains("lien d'invitation")) page = true;
+            boolean first = s.equals("profil") || s.equals("profile")
+                    || s.equals("ajouter") || s.equals("add");
+            if (first && it.r.left < W / 3 && it.r.centerY() < H * 0.6) {
+                if (label == null || it.r.top < label.top) label = new Rect(it.r);
+            }
+        }
+        if (!page || label == null) return new Rect();
+        int up = dp(50), sx = dp(12);
+        return new Rect(Math.max(0, label.left - sx), Math.max(0, label.top - up),
+                Math.min(W, label.right + sx), Math.min(H, label.bottom + dp(10)));
+    }
+
+    private List<Rect> chatPicRects(List<Item> items) {
+        List<Rect> out = new ArrayList<>();
+        int pad = dp(4), min = dp(18), max = dp(44);
+        for (Item it : items) {
+            if (!it.visible || it.r.isEmpty()) continue;
+            if (it.r.left > dp(50)) continue;
+            if (it.r.centerY() < dp(90) || it.r.centerY() > H - dp(110)) continue;
+            int w = it.r.width(), h = it.r.height();
+            if (w < min || w > max || Math.abs(w - h) > dp(6)) continue;
+            Rect r = new Rect(it.r);
+            r.inset(-pad, -pad);
+            boolean merged = false;
+            for (Rect e : out) {
+                if (Rect.intersects(e, r)) { e.union(r); merged = true; break; }
+            }
+            if (!merged && out.size() < 4) out.add(r);
+        }
+        return out;
+    }
+
+    private Rect notifRect(List<Item> items) {
+        boolean page = false;
+        Rect row = null;
+        for (Item it : items) {
+            if (!it.visible || it.r.isEmpty()) continue;
+            String s = (it.text + " " + it.desc).toLowerCase(Locale.ROOT).trim();
+            if (it.r.centerY() < H * 0.09 && s.startsWith("notification")) page = true;
+            if (s.startsWith("demandes de suivi") || s.startsWith("follow request")
+                    || s.startsWith("approuvez") || s.contains("ignorez les demandes")) {
+                Rect r = new Rect(it.r);
+                AccessibilityNodeInfo c = clickableNode(it.node);
+                if (c != null) {
+                    Rect box = new Rect();
+                    c.getBoundsInScreen(box);
+                    if (!box.isEmpty() && box.height() < dp(170)) r = box;
+                }
+                if (row == null) row = r;
+                else if (r.bottom > row.bottom) row = r;
+            }
+        }
+        if (!page) return new Rect();
+        int top = row == null ? dp(64) : row.bottom + dp(13);
+        int bottom = igBarTop();
+        if (bottom <= top) bottom = H;
+        return new Rect(0, top, W, bottom);
+    }
+
+    private Rect suggRect(List<Item> items) {
+        boolean page = false;
+        Rect head = null;
+        for (Item it : items) {
+            if (!it.visible || it.r.isEmpty()) continue;
+            String s = (it.text + " " + it.desc).toLowerCase(Locale.ROOT).trim();
+            if (it.r.centerY() < H * 0.09
+                    && (s.startsWith("demandes de suivi") || s.startsWith("follow request"))) page = true;
+            if (s.equals("suggestions") || s.startsWith("suggestions ") || s.startsWith("suggestions pour")) {
+                if (head == null || it.r.top < head.top) head = new Rect(it.r);
+            }
+        }
+        if (!page || head == null) return new Rect();
+        int top = Math.max(0, head.top - dp(10));
+        int bottom = igBarTop();
+        if (bottom <= top) bottom = H;
+        return new Rect(0, top, W, bottom);
+    }
+
+    private Rect reelRect(List<Item> items) {
+        boolean signature = false;
+        Rect follow = null;
+        List<Rect> pics = new ArrayList<>();
+        for (Item it : items) {
+            if (!it.visible || it.r.isEmpty()) continue;
+            String s = (it.text + " " + it.desc).toLowerCase(Locale.ROOT).trim();
+            if (it.r.centerX() > W * 0.8
+                    && (s.contains("aime") || s.equals("like") || s.contains("liker")
+                        || s.contains("son original") || s.contains("audio original"))) {
+                signature = true;
+            }
+            int cy = it.r.centerY();
+            if (cy < H * 0.45 || cy > H * 0.93) continue;
+            if (s.equals("suivre") || s.equals("s'abonner") || s.equals("follow")
+                    || s.equals("se désabonner") || s.equals("abonné")) {
+                if (follow == null) follow = new Rect(it.r);
+            }
+            if (it.node.isClickable() && it.r.left < W / 5
+                    && Math.abs(it.r.width() - it.r.height()) < dp(12)
+                    && it.r.width() > dp(28) && it.r.width() < dp(70)) {
+                pics.add(new Rect(it.r));
+            }
+        }
+        if (!signature) return new Rect();
+        Rect row = follow;
+        if (row == null) {
+            for (Rect p : pics) if (row == null || p.top > row.top) row = new Rect(p);
+            if (row == null) return new Rect();
+        }
+        for (Rect p : pics) {
+            if (Math.abs(p.centerY() - row.centerY()) <= dp(30)) row.union(p);
+        }
+        if (row.height() > dp(80)) return new Rect();
+        int pad = dp(6);
+        return new Rect(0, Math.max(0, row.top - pad), Math.min(W, 860), Math.min(H, row.bottom + pad));
+    }
+
     private void handleInstagram(AccessibilityNodeInfo root, long now) {
         adjusterTick();
         ubarOn = prefs.getBoolean("ubar_on", true) && !igChat;
@@ -2632,6 +2818,9 @@ public class MaskService extends AccessibilityService {
             int bottom = igBarTop();                                      // jusqu'à la barre du bas
             if (bottom > top + dp(20)) want.put("ig1", new Rect(0, top, W, bottom));
         }
+        List<Item> igItems = new ArrayList<>();
+        collect(root, 0, igItems, 1500);
+        igCaches(igItems, want);
         if (igHome && !igChat) {
             // accueil : header et stories à gauche, zone du fil sous les icônes du haut ;
             // le cœur et l'avion en haut à droite restent accessibles
@@ -3021,6 +3210,7 @@ public class MaskService extends AccessibilityService {
         @Override
         protected void onDraw(Canvas c) {
             for (Map.Entry<String, Rect> e : shown.entrySet()) {
+                if (e.getKey().matches("ig1[1-4]|ig9")) continue;   // caches invisibles : ils avalent juste l'appui
                 Rect g = maskRect(e.getKey(), e.getValue());
                 paint.setColor(maskColor(e.getKey()));
                 int shape = prefs.getInt("shape:" + e.getKey(), -1);
