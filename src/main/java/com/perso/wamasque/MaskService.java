@@ -1621,12 +1621,12 @@ public class MaskService extends AccessibilityService {
 
     private Rect ubarRect() {
         Rect b = barGeom();
-        int bottom = b.bottom;
-        if (ubarActive >= 3) {                       // Messages et Téléphone : la barre suit le clavier
-            int ime = imeTop();
-            if (ime > 0 && ime < bottom) bottom = ime;
-        }
-        return new Rect(0, bottom - dp(prefs.getInt("ubar_h", 78)), W, bottom);
+        int h = dp(prefs.getInt("ubar_h", 78));
+        if (ubarActive < 3) return new Rect(0, b.bottom - h, W, b.bottom);
+        // Messages et Téléphone : la barre remonte au-dessus du clavier, sinon elle descend jusqu'en bas
+        int ime = imeTop();
+        if (ime > 0 && ime < b.bottom) return new Rect(0, ime - h, W, ime);
+        return new Rect(0, b.bottom - h, W, H);
     }
 
     /** Instagram : l'application DF Instagram si elle est installée, sinon la dernière vue. */
@@ -1928,9 +1928,10 @@ public class MaskService extends AccessibilityService {
         Paint line = new Paint();
         line.setColor(0xFF3A3B3C);
         c.drawRect(g.left, g.top, g.right, g.top + Math.max(1, dp(1) / 2), line);
-        float w = g.width() / 4f;
+        Rect area = new Rect(g.left, g.top, g.right, g.top + dp(prefs.getInt("ubar_h", 78)));
+        float w = area.width() / 4f;
         for (int i = 1; i <= 4; i++) {
-            Rect cell = new Rect((int) (g.left + (i - 1) * w), g.top, (int) (g.left + i * w), g.bottom);
+            Rect cell = new Rect((int) (area.left + (i - 1) * w), area.top, (int) (area.left + i * w), area.bottom);
             boolean active = i == ubarActive;
             if (active) {
                 Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -2788,9 +2789,12 @@ public class MaskService extends AccessibilityService {
             setWillNotDraw(false);
         }
 
+        private int shownUbarApp = -1;   // application de la barre au dernier dessin
+
         void set(Map<String, Rect> want) {
-            if (want.equals(shown)) return;
+            if (want.equals(shown) && shownUbarApp == ubarActive) return;
             shown = new HashMap<>(want);
+            shownUbarApp = ubarActive;
             invalidate();
         }
 
