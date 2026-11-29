@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
         help("En haut à gauche : trois boutons, Clavier, Récents et Contacts. "
                 + "En bas, la barre commune ouvre Récents quand la case ci-dessous est cochée.");
         check("phone_top", "Boutons du haut (Clavier, Récents, Contacts)", true);
-        number("phone_icon", 30, 16, 44, "Taille des icônes du haut (dp)");
+        number("phone_icon", 30, 8, 44, "Taille des icônes du haut (dp)");
         hex("phone_col", "#000000", "Fond des boutons du haut");
         check("phone_bar_recent", "Bouton Téléphone de la barre du bas : ouvre Récents", true);
         help("Le trait et la hauteur de la barre se règlent dans la page Barre.");

@@ -2601,6 +2601,8 @@ public class MaskService extends AccessibilityService {
     // Le cache part du titre « Suggestions » et descend jusqu'à la barre du bas.
 
     private long igCheck = 0;
+    private long igCachesAt = 0;                 // dernier calcul complet des caches Instagram
+    private Map<String, Rect> igLastWant = null;
     private Rect igSugg = null;
     private boolean igLogged = false;
 
@@ -2835,6 +2837,13 @@ public class MaskService extends AccessibilityService {
                 }
             }
         }
+        // fluidité : le calcul complet (parcours de tout l'écran) est refait au plus toutes les 150 ms
+        if (igLastWant != null && now - igCachesAt < 150) {
+            showMasks(new HashMap<>(igLastWant), 0);
+            schedule(200);
+            return;
+        }
+        igCachesAt = now;
         Map<String, Rect> want = new HashMap<>();
         if (igSugg != null) {
             int top = Math.max((int) (H * 0.10), igSugg.top - dp(12));   // jamais sur la barre du haut
@@ -2850,8 +2859,9 @@ public class MaskService extends AccessibilityService {
             want.put("ig2", new Rect(0, (int) (H * 0.025f), (int) (W * 0.49f), (int) (H * 0.85f)));
             want.put("ig3", new Rect((int) (W * 0.49f), (int) (H * 0.2f), W, (int) (H * 0.85f)));
         }
+        igLastWant = new HashMap<>(want);
         showMasks(want, 0);
-        schedule(120);
+        schedule(200);
     }
 
     /** Une conversation ouverte : son champ de saisie est en bas de l'écran. */
