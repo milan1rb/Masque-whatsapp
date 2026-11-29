@@ -279,12 +279,13 @@ public class MainActivity extends Activity {
         // ---------- Diagnostic (commun) ----------
         cur = root;
         title("Barre unique : WhatsApp et Instagram");
-        help("Une seule barre en bas, sur la liste de WhatsApp et dans Instagram : "
-                + "Discussions WhatsApp, Messages Instagram, Messages du téléphone, Téléphone. "
-                + "Elle disparaît dans une discussion, et sur les autres applications.");
+        help("Une seule barre en bas, qui remplace l'ancienne barre de WhatsApp. Elle apparaît "
+                + "sur la liste de WhatsApp, dans Instagram, dans Messages et dans Téléphone : "
+                + "Discussions WhatsApp, Messages Instagram, Messages, Téléphone. "
+                + "Dans WhatsApp et Instagram, elle disparaît dans une discussion.");
         check("ubar_on", "Afficher la barre unique", true);
-        number("ubar_h", 56, 30, 120, "Hauteur de la barre, en dp");
-        hex("ubar_color", "#080E15", "Couleur de la barre");
+        number("ubar_h", 78, 30, 120, "Hauteur de la barre, en dp");
+        hex("ubar_color", "#D9DCE1", "Couleur de la barre (gris clair)");
         help("Pour la placer au pixel : touche « Personnaliser » sur Barre unique dans le "
                 + "panneau, comme pour les autres blocs.");
         title("Personnalisation");

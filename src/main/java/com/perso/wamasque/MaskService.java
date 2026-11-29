@@ -354,8 +354,9 @@ public class MaskService extends AccessibilityService {
             return;
         }
         String pkg = String.valueOf(active.getPackageName());
-        ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : 0);
-        if (!isWa(pkg) && !isInsta(pkg)) ubarOn = false;
+        ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3 : (isDialer(pkg) ? 4 : 0)));
+        if (ubarActive == 0) ubarOn = false;
+        else if (ubarActive >= 3) ubarOn = prefs.getBoolean("ubar_on", true);
         if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
         }
@@ -1089,7 +1090,7 @@ public class MaskService extends AccessibilityService {
             try { return Color.parseColor(own); } catch (Exception ignored) { }
         }
         if (key.equals("ubar")) {
-            try { return Color.parseColor(prefs.getString("ubar_color", "#080E15").trim()); }
+            try { return Color.parseColor(prefs.getString("ubar_color", "#D9DCE1").trim()); }
             catch (Exception e) { return Color.BLACK; }
         }
         if (key.startsWith("ig")) {
@@ -1572,6 +1573,20 @@ public class MaskService extends AccessibilityService {
     // Appui sur la fausse barre : même fonctionnement que la barre d'origine
     // ---------- Barre unique : WhatsApp, Instagram, Messages, Téléphone ----------
 
+    /** Application Messages (SMS) : Google, Samsung, ou AOSP. */
+    static boolean isSms(CharSequence pkg) {
+        if (pkg == null) return false;
+        String s = pkg.toString().toLowerCase(Locale.ROOT);
+        return s.equals("com.android.mms") || s.contains("messaging");
+    }
+
+    /** Application Téléphone (composeur) : Google, Samsung, ou AOSP. */
+    static boolean isDialer(CharSequence pkg) {
+        if (pkg == null) return false;
+        String s = pkg.toString().toLowerCase(Locale.ROOT);
+        return s.equals("com.android.phone") || s.contains("dialer");
+    }
+
     static boolean isInsta(CharSequence pkg) {
         if (pkg == null) return false;
         String s = pkg.toString().toLowerCase(Locale.ROOT);
@@ -1580,7 +1595,7 @@ public class MaskService extends AccessibilityService {
 
     private Rect ubarRect() {
         Rect b = barGeom();
-        return new Rect(0, b.bottom - dp(prefs.getInt("ubar_h", 56)), W, b.bottom);
+        return new Rect(0, b.bottom - dp(prefs.getInt("ubar_h", 78)), W, b.bottom);
     }
 
     private void ubarTap(float fx) {
@@ -1713,8 +1728,13 @@ public class MaskService extends AccessibilityService {
     }
 
     private void drawUnifiedBar(Canvas c, Rect g) {
+        int bg = maskColor("ubar");
+        boolean light = (Color.red(bg) * 0.299 + Color.green(bg) * 0.587 + Color.blue(bg) * 0.114) > 128;
+        int ink = light ? 0xFF4A4D52 : 0xFFE4E6EB;          // icônes inactives
+        int inkOn = light ? 0xFF000000 : 0xFFFFFFFF;        // icône active
+        int pillColor = light ? 0xFFFFFFFF : 0xFF3A3B3C;    // pastille de l'onglet actif
         Paint line = new Paint();
-        line.setColor(0xFF3A3B3C);
+        line.setColor(light ? 0xFFB8BCC2 : 0xFF3A3B3C);
         c.drawRect(g.left, g.top, g.right, g.top + Math.max(1, dp(1) / 2), line);
         float w = g.width() / 4f;
         for (int i = 1; i <= 4; i++) {
@@ -1722,12 +1742,12 @@ public class MaskService extends AccessibilityService {
             boolean active = i == ubarActive;
             if (active) {
                 Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
-                pill.setColor(0xFF3A3B3C);
+                pill.setColor(pillColor);
                 float pw = dp(32), ph = dp(17);
                 c.drawRoundRect(cell.centerX() - pw, cell.centerY() - ph,
                         cell.centerX() + pw, cell.centerY() + ph, ph, ph, pill);
             }
-            iconColor = active ? 0xFFFFFFFF : 0xFFE4E6EB;
+            iconColor = active ? inkOn : ink;
             if (i == 1) drawChat(c, cell, active);
             else if (i == 2) drawPlane(c, cell);
             else if (i == 3) drawEnvelope(c, cell);
@@ -2819,8 +2839,13 @@ public class MaskService extends AccessibilityService {
     // les petites fenêtres ci-dessous ne servent plus qu'à bloquer le toucher.
     private void showMasks(Map<String, Rect> want0, int unusedColor) {
         if (wm == null) return;
-        if (ubarOn && !want0.containsKey("ubar")) {
+        if (ubarOn) {
+            // la barre unique remplace l'ancienne barre de WhatsApp (onglets du bas)
             want0 = new HashMap<>(want0);
+            want0.remove("actus");
+            want0.remove("commu");
+            want0.remove("disctxt");
+            want0.remove("appelstxt");
             want0.put("ubar", ubarRect());
         }
         lastShownRaw = new HashMap<>(want0);
