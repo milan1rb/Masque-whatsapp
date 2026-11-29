@@ -55,7 +55,7 @@ public class MaskService extends AccessibilityService {
     private static String lastLogMsg = "";
 
     private static final int COLOR_TEST = 0x88FF0000;
-    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar"};
+    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "wheel"};
     static final String DEFAULT_COLOR_MS = "#000000";
     static final String DEFAULT_COLOR_FO = "#242526";
     static final String MESSENGER = "com.facebook.orca";
@@ -77,6 +77,10 @@ public class MaskService extends AccessibilityService {
     private boolean ubarWaHome = false;    // WhatsApp montre sa liste (barre du bas visible)
     private int ubarActive = 0;            // 1 = WhatsApp, 2 = Instagram, 0 = autre
     private long ubarTapTime = 0;          // anti-rebond des appuis
+    private boolean igHome = false;        // Instagram : page d'accueil (« Pour vous »)
+    private float wheelAngle = 0;          // molette du Téléphone : angle des repères, en degrés
+    private float wheelDrag = 0, wheelLastY = 0;
+    private long wheelTabTime = 0;
     private long lastDumpTime = 0;
     private String launcherPkg = "";
     private int W = 1080, H = 2400;
@@ -1921,6 +1925,80 @@ public class MaskService extends AccessibilityService {
         return p;
     }
 
+    /** Molette du Téléphone : un demi-disque qui sort de l'écran à gauche, repères qui tournent. */
+    private void drawWheel(Canvas c, Rect g) {
+        float radius = dp(64);
+        float cx = -dp(42), cy = g.centerY();
+        c.save();
+        c.clipRect(g);
+        Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
+        body.setColor(0xFF2A2D33);
+        c.drawCircle(cx, cy, radius, body);
+        Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tick.setColor(0xFF8A8F98);
+        tick.setStrokeWidth(dp(2));
+        tick.setStrokeCap(Paint.Cap.ROUND);
+        for (int k = 0; k < 12; k++) {
+            double a = Math.toRadians(wheelAngle + k * 30);
+            float r1 = radius - dp(6), r2 = radius - dp(16);
+            c.drawLine(cx + r1 * (float) Math.cos(a), cy + r1 * (float) Math.sin(a),
+                    cx + r2 * (float) Math.cos(a), cy + r2 * (float) Math.sin(a), tick);
+        }
+        c.restore();
+    }
+
+    /** Un geste vertical fait tourner la molette : chaque cran change d'onglet (Clavier, Récents, Contacts). */
+    private void wheelTouch(android.view.MotionEvent ev) {
+        switch (ev.getAction()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                wheelLastY = ev.getRawY();
+                wheelDrag = 0;
+                break;
+            case android.view.MotionEvent.ACTION_MOVE:
+                float dy = ev.getRawY() - wheelLastY;
+                wheelLastY = ev.getRawY();
+                wheelAngle += dy * 0.6f;
+                wheelDrag += dy;
+                if (Math.abs(wheelDrag) >= dp(40)) {
+                    dialerTab(wheelDrag < 0 ? 1 : -1);
+                    wheelDrag = 0;
+                }
+                if (canvas != null) canvas.invalidate();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Passe à l'onglet voisin du Téléphone : 0 Clavier, 1 Récents, 2 Contacts. */
+    private void dialerTab(int step) {
+        long now = SystemClock.uptimeMillis();
+        if (now - wheelTabTime < 250) return;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        String[][] labels = {
+                {"Clavier", "Keypad", "Dialpad"},
+                {"Récents", "Recents", "Journal des appels", "Call log"},
+                {"Contacts"}};
+        AccessibilityNodeInfo[] nodes = new AccessibilityNodeInfo[3];
+        int cur = -1;
+        for (int t = 0; t < 3; t++) {
+            for (String label : labels[t]) {
+                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(label)) {
+                    AccessibilityNodeInfo c = clickableNode(n);
+                    if (c == null || !c.isVisibleToUser()) continue;
+                    if (nodes[t] == null) nodes[t] = c;
+                    if (c.isSelected() || n.isSelected()) cur = t;
+                }
+            }
+        }
+        if (cur < 0) { log("Molette : onglet actuel du Téléphone inconnu"); return; }
+        int target = Math.max(0, Math.min(2, cur + step));
+        if (target == cur || nodes[target] == null) return;
+        wheelTabTime = now;
+        nodes[target].performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    }
+
     private void drawUnifiedBar(Canvas c, Rect g) {
         int ink = 0xFFE4E6EB;          // icônes inactives
         int inkOn = 0xFFFFFFFF;        // icône active
@@ -2391,6 +2469,10 @@ public class MaskService extends AccessibilityService {
             igCheck = now;
             igSugg = null;
             igChat = editableAtBottom(root);
+            igHome = false;
+            for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("Pour vous")) {
+                if (n.isVisibleToUser() && bounds(n).centerY() < H * 0.2) igHome = true;
+            }
             // l'écran Notifications : son titre est en haut de l'écran
             boolean notifs = false;
             for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("Notifications")) {
@@ -2418,6 +2500,7 @@ public class MaskService extends AccessibilityService {
             int bottom = igBarTop();                                      // jusqu'à la barre du bas
             if (bottom > top + dp(20)) want.put("ig1", new Rect(0, top, W, bottom));
         }
+        if (igHome && !igChat) want.put("ig2", new Rect(0, 0, W, (int) (H * 0.36f)));   // haut de l'accueil
         showMasks(want, 0);
         schedule(120);
     }
@@ -2827,6 +2910,8 @@ public class MaskService extends AccessibilityService {
                     float rad = g.width() > g.height() * 1.4f
                             ? g.height() / 2f : Math.min(g.width(), g.height()) * 0.30f;
                     c.drawRoundRect(g.left, g.top, g.right, g.bottom, rad, rad, paint);
+                } else if (e.getKey().equals("wheel")) {
+                    drawWheel(c, g);
                 } else {
                     c.drawRect(g.left, g.top, g.right, g.bottom, paint);
                     drawIcons(c, e.getKey(), g);
@@ -2912,7 +2997,7 @@ public class MaskService extends AccessibilityService {
         boolean tab = key.equals("actus") || key.equals("commu")
                 || key.equals("disctxt") || key.equals("appelstxt");
         int m = (key.startsWith("fb") || key.startsWith("fo") || key.startsWith("ms")
-                || key.startsWith("ig") || key.equals("ubar"))
+                || key.startsWith("ig") || key.equals("ubar") || key.equals("wheel"))
                 ? 0 : prefs.getInt("margin", 8);   // marge permanente, réglable
         Rect g = tab ? new Rect(r.left - m, r.top + dp(1), r.right + m, r.bottom + m)
                      : new Rect(r.left - m, r.top - m, r.right + m, r.bottom + m);
@@ -3032,6 +3117,10 @@ public class MaskService extends AccessibilityService {
     // les petites fenêtres ci-dessous ne servent plus qu'à bloquer le toucher.
     private void showMasks(Map<String, Rect> want0, int unusedColor) {
         if (wm == null) return;
+        if (ubarActive == 4 && prefs.getBoolean("wheel_on", true)) {
+            want0 = new HashMap<>(want0);
+            want0.put("wheel", new Rect(0, H / 2 - dp(80), dp(24), H / 2 + dp(80)));
+        }
         if (ubarOn) {
             // la barre unique remplace l'ancienne barre de WhatsApp (onglets du bas)
             want0 = new HashMap<>(want0);
@@ -3109,6 +3198,10 @@ public class MaskService extends AccessibilityService {
                 });
                 else if (key.equals("ubar")) v.setOnTouchListener((vv, ev) -> {
                     if (ev.getAction() == android.view.MotionEvent.ACTION_UP) ubarTap(ev.getRawX());
+                    return true;
+                });
+                else if (key.equals("wheel")) v.setOnTouchListener((vv, ev) -> {
+                    wheelTouch(ev);
                     return true;
                 });
                 else if (key.equals("fobar")) v.setOnTouchListener((vv, ev) -> {
