@@ -357,10 +357,6 @@ public class MaskService extends AccessibilityService {
             return;
         }
         String pkg = String.valueOf(active.getPackageName());
-        if (!pkg.equals("com.android.systemui") && !pkg.equals(lastPkg)) {
-            lastPkg = pkg;
-            coverScreen();                     // changement d'application : transition noire
-        }
         ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3 : (isDialer(pkg) ? 4 : 0)));
         if (ubarActive == 0) ubarOn = false;
         else if (ubarActive == 4) ubarOn = prefs.getBoolean("ubar_on", true);
@@ -2605,16 +2601,6 @@ public class MaskService extends AccessibilityService {
     // Le cache part du titre « Suggestions » et descend jusqu'à la barre du bas.
 
     private long igCheck = 0;
-    private String lastPkg = "";
-    private final Runnable uncover = () -> { if (canvas != null) canvas.setCover(false); };
-
-    /** Un court écran noir pendant que la nouvelle application se met en place. */
-    private void coverScreen() {
-        ensureCanvas();
-        if (canvas != null) canvas.setCover(true);
-        handler.removeCallbacks(uncover);
-        handler.postDelayed(uncover, 220);
-    }
     private long igCachesAt = 0;                 // dernier calcul complet des caches Instagram
     private Map<String, Rect> igLastWant = null;
     private Rect igSugg = null;
@@ -3247,14 +3233,6 @@ public class MaskService extends AccessibilityService {
 
         private int shownUbarApp = -1;   // application de la barre au dernier dessin
 
-        private boolean cover = false;     // transition : tout l'écran en noir un court instant
-
-        void setCover(boolean c) {
-            if (cover == c) return;
-            cover = c;
-            invalidate();
-        }
-
         void set(Map<String, Rect> want) {
             if (want.equals(shown) && shownUbarApp == ubarActive) return;
             shown = new HashMap<>(want);
@@ -3264,10 +3242,6 @@ public class MaskService extends AccessibilityService {
 
         @Override
         protected void onDraw(Canvas c) {
-            if (cover) {
-                c.drawColor(0xFF000000);
-                return;
-            }
             for (Map.Entry<String, Rect> e : shown.entrySet()) {
                 if (e.getKey().matches("ig(9|1[0-4])")) continue;   // caches invisibles : ils avalent juste l'appui
                 Rect g = maskRect(e.getKey(), e.getValue());
