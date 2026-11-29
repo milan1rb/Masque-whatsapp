@@ -1786,7 +1786,11 @@ public class MaskService extends AccessibilityService {
 
     /** Icône Phosphor (viewBox 256), dessinée en plein, centrée dans sa case. */
     private void fillIcon(Canvas c, Rect g, Path p) {
-        float s = dp(1) * 24f / 256f;                 // icône de 24 dp
+        fillIcon(c, g, p, 24);
+    }
+
+    private void fillIcon(Canvas c, Rect g, Path p, int sizeDp) {
+        float s = dp(1) * sizeDp / 256f;
         Matrix m = new Matrix();
         m.setScale(s, s);
         m.postTranslate(g.centerX() - 128 * s, g.centerY() - 128 * s);
@@ -1940,7 +1944,7 @@ public class MaskService extends AccessibilityService {
         for (int i = 0; i < 2; i++) {
             Rect cell = new Rect((int) (g.left + i * w), g.top, (int) (g.left + (i + 1) * w), g.bottom);
             iconColor = 0xFFE4E6EB;
-            fillIcon(c, cell, i == 0 ? phos_top_keypad() : phos_top_contacts());
+            fillIcon(c, cell, i == 0 ? phos_top_keypad() : phos_top_contacts(), 30);
         }
         iconColor = 0xFFFFFFFF;
     }
@@ -2138,7 +2142,8 @@ public class MaskService extends AccessibilityService {
         Paint line = new Paint();
         line.setColor(0xFF3A3B3C);
         c.drawRect(g.left, g.top, g.right, g.top + Math.max(1, dp(1) / 2), line);
-        Rect area = new Rect(g.left, g.top, g.right, g.top + dp(prefs.getInt("ubar_h", 78)));
+        int dy = ubarActive == 4 ? dp(6) : 0;          // Téléphone : icônes un peu plus bas
+        Rect area = new Rect(g.left, g.top + dy, g.right, g.top + dy + dp(prefs.getInt("ubar_h", 78)));
         float w = area.width() / 4f;
         for (int i = 1; i <= 4; i++) {
             Rect cell = new Rect((int) (area.left + (i - 1) * w), area.top, (int) (area.left + i * w), area.bottom);
@@ -2588,7 +2593,7 @@ public class MaskService extends AccessibilityService {
     /** Caches d'Instagram repris de l'ancienne application DF Instagram. */
     private void igCaches(List<Item> items, Map<String, Rect> want) {
         boolean chat = igChat;
-        if (!chat && recentPage(items)) {
+        if (recentPage(items)) {
             // page « Récent » : haut (flèche, recherche, titre) et colonne de droite
             want.put("ig4", maskTopRectIg());
             want.put("ig5", maskRightRectIg());
@@ -2616,7 +2621,7 @@ public class MaskService extends AccessibilityService {
     private Rect maskRightRectIg() {
         int w = dp(58);
         int top = dp(115);
-        int bottom = H - dp(110);
+        int bottom = H - dp(71);                   // le haut de la barre d'Instagram, comme IgMasque
         return new Rect(W - w, top, W, bottom);
     }
 
@@ -2709,7 +2714,7 @@ public class MaskService extends AccessibilityService {
         }
         if (!page) return new Rect();
         int top = row == null ? dp(64) : row.bottom + dp(13);
-        int bottom = igBarTop();
+        int bottom = H - dp(71);
         if (bottom <= top) bottom = H;
         return new Rect(0, top, W, bottom);
     }
@@ -2728,7 +2733,7 @@ public class MaskService extends AccessibilityService {
         }
         if (!page || head == null) return new Rect();
         int top = Math.max(0, head.top - dp(10));
-        int bottom = igBarTop();
+        int bottom = H - dp(71);
         if (bottom <= top) bottom = H;
         return new Rect(0, top, W, bottom);
     }
@@ -3210,7 +3215,7 @@ public class MaskService extends AccessibilityService {
         @Override
         protected void onDraw(Canvas c) {
             for (Map.Entry<String, Rect> e : shown.entrySet()) {
-                if (e.getKey().matches("ig1[1-4]|ig9")) continue;   // caches invisibles : ils avalent juste l'appui
+                if (e.getKey().matches("ig(9|1[0-4])")) continue;   // caches invisibles : ils avalent juste l'appui
                 Rect g = maskRect(e.getKey(), e.getValue());
                 paint.setColor(maskColor(e.getKey()));
                 int shape = prefs.getInt("shape:" + e.getKey(), -1);
