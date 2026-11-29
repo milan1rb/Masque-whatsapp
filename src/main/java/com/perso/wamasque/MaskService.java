@@ -1600,11 +1600,16 @@ public class MaskService extends AccessibilityService {
     /** Fond sombre, adapté à l'application affichée. */
     private int ubarBg() {
         switch (ubarActive) {
-            case 1: return 0xFF080E15;   // WhatsApp
-            case 2: return 0xFF000000;   // Instagram
-            case 3: return 0xFF10131A;   // Messages
-            default: return 0xFF000000;  // Téléphone
+            case 1: return hexPref("ubar_col_wa", "#080E15");    // WhatsApp
+            case 2: return hexPref("ubar_col_ig", "#000000");    // Instagram
+            case 3: return hexPref("ubar_col_sms", "#10131A");   // Messages
+            default: return hexPref("ubar_col_phone", "#000000"); // Téléphone
         }
+    }
+
+    private int hexPref(String key, String def) {
+        try { return Color.parseColor(prefs.getString(key, def).trim()); }
+        catch (Exception e) { return Color.BLACK; }
     }
 
     /** Haut du clavier à l'écran, ou -1 s'il est fermé. */
@@ -1706,7 +1711,7 @@ public class MaskService extends AccessibilityService {
     }
 
     private void ubarPhone() {
-        if (ubarActive == 4) { dialerGo(1); return; }   // dans le Téléphone, ce bouton ouvre Récents
+        if (ubarActive == 4 && prefs.getBoolean("phone_bar_recent", true)) { dialerGo(1); return; }
         Intent i = new Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(i);
@@ -1933,24 +1938,33 @@ public class MaskService extends AccessibilityService {
         int st = 0;
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         if (id > 0) st = getResources().getDimensionPixelSize(id);
-        return new Rect(0, st, dp(112), st + dp(56));
+        return new Rect(0, st, dp(168), st + dp(56));
     }
 
     private void drawPhoneTop(Canvas c, Rect g) {
         Paint bg = new Paint();
-        bg.setColor(0xFF000000);
+        bg.setColor(hexPref("phone_col", "#000000"));
         c.drawRect(g, bg);
-        float w = g.width() / 2f;
-        for (int i = 0; i < 2; i++) {
+        float w = g.width() / 3f;
+        int size = prefs.getInt("phone_icon", 30);
+        for (int i = 0; i < 3; i++) {
             Rect cell = new Rect((int) (g.left + i * w), g.top, (int) (g.left + (i + 1) * w), g.bottom);
             iconColor = 0xFFE4E6EB;
-            fillIcon(c, cell, i == 0 ? phos_top_keypad() : phos_top_contacts(), 30);
+            fillIcon(c, cell, i == 0 ? phos_top_keypad() : i == 1 ? phos_top_recents() : phos_top_contacts(), size);
         }
         iconColor = 0xFFFFFFFF;
     }
 
     private void phoneTopTap(float x) {
-        dialerGo(x < dp(56) ? 0 : 2);            // gauche : Clavier, droite : Contacts
+        dialerGo(Math.max(0, Math.min(2, (int) (x / dp(56)))));   // 0 Clavier, 1 Récents, 2 Contacts
+    }
+
+    private void tapXY(float x, float y) {
+        Path p = new Path();
+        p.moveTo(x, y);
+        p.lineTo(x + 1, y);
+        dispatchGesture(new GestureDescription.Builder().addStroke(
+                new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
     }
 
     /** Ouvre l'onglet du Téléphone : 0 Clavier, 1 Récents, 2 Contacts. */
@@ -1965,11 +1979,13 @@ public class MaskService extends AccessibilityService {
                 {"Contacts"}};
         for (String label : labels[t]) {
             for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(label)) {
-                AccessibilityNodeInfo c = clickableNode(n);
-                if (c == null || !c.isVisibleToUser()) continue;
+                if (!n.isVisibleToUser()) continue;
                 phoneTabTime = now;
-                c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                return;
+                AccessibilityNodeInfo c = clickableNode(n);
+                if (c != null && c.isClickable() && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+                // pas de parent cliquable : on touche le libellé lui-même
+                Rect r = bounds(n);
+                if (!r.isEmpty()) { tapXY(r.centerX(), r.centerY()); return; }
             }
         }
         log("Téléphone : onglet « " + labels[t][0] + " » introuvable");
@@ -2141,9 +2157,9 @@ public class MaskService extends AccessibilityService {
         int pillColor = 0xFF3A3B3C;    // pastille de l'onglet actif
         Paint line = new Paint();
         line.setColor(0xFF3A3B3C);
-        c.drawRect(g.left, g.top, g.right, g.top + Math.max(1, dp(1) / 2), line);
-        int dy = ubarActive == 4 ? dp(6) : 0;          // Téléphone : icônes un peu plus bas
-        Rect area = new Rect(g.left, g.top + dy, g.right, g.top + dy + dp(prefs.getInt("ubar_h", 78)));
+        int sep = g.top + dp(prefs.getInt("ubar_sep", 6));   // trait de séparation, réglable
+        c.drawRect(g.left, sep, g.right, sep + Math.max(1, dp(1) / 2), line);
+        Rect area = new Rect(g.left, g.top, g.right, g.top + dp(prefs.getInt("ubar_h", 78)));
         float w = area.width() / 4f;
         for (int i = 1; i <= 4; i++) {
             Rect cell = new Rect((int) (area.left + (i - 1) * w), area.top, (int) (area.left + i * w), area.bottom);
@@ -2593,22 +2609,24 @@ public class MaskService extends AccessibilityService {
     /** Caches d'Instagram repris de l'ancienne application DF Instagram. */
     private void igCaches(List<Item> items, Map<String, Rect> want) {
         boolean chat = igChat;
-        if (recentPage(items)) {
+        if (prefs.getBoolean("mask_recent", true) && recentPage(items)) {
             // page « Récent » : haut (flèche, recherche, titre) et colonne de droite
             want.put("ig4", maskTopRectIg());
             want.put("ig5", maskRightRectIg());
         }
-        Rect menu = menuActionRect(items);
+        Rect menu = prefs.getBoolean("mask_menu", true) ? menuActionRect(items) : new Rect();
         if (!menu.isEmpty()) want.put("ig6", menu);
-        Rect notif = notifRect(items);
+        Rect notif = prefs.getBoolean("mask_notif", true) ? notifRect(items) : new Rect();
         if (!notif.isEmpty()) want.put("ig7", notif);
-        Rect sugg = suggRect(items);
+        Rect sugg = prefs.getBoolean("mask_sugg", true) ? suggRect(items) : new Rect();
         if (!sugg.isEmpty()) want.put("ig8", sugg);
         if (!chat) {
-            Rect reel = reelRect(items);
+            Rect reel = prefs.getBoolean("mask_reel", true) ? reelRect(items) : new Rect();
             if (!reel.isEmpty()) want.put("ig9", reel);
-        } else {
+        } else if (prefs.getBoolean("mask_chat", true)) {
             want.put("ig10", pxRectIg("chat", 480, 149, 600, 112));    // nom et photo, en haut d'une conversation
+        }
+        if (chat && prefs.getBoolean("mask_chatpic", true)) {
             List<Rect> pics = chatPicRects(items);
             for (int i = 0; i < pics.size() && i < 4; i++) want.put("ig" + (11 + i), pics.get(i));
         }
@@ -2826,7 +2844,7 @@ public class MaskService extends AccessibilityService {
         List<Item> igItems = new ArrayList<>();
         collect(root, 0, igItems, 1500);
         igCaches(igItems, want);
-        if (igHome && !igChat) {
+        if (igHome && !igChat && prefs.getBoolean("ig_home", true)) {
             // accueil : header et stories à gauche, zone du fil sous les icônes du haut ;
             // le cœur et l'avion en haut à droite restent accessibles
             want.put("ig2", new Rect(0, (int) (H * 0.025f), (int) (W * 0.49f), (int) (H * 0.85f)));
@@ -3449,7 +3467,7 @@ public class MaskService extends AccessibilityService {
     // les petites fenêtres ci-dessous ne servent plus qu'à bloquer le toucher.
     private void showMasks(Map<String, Rect> want0, int unusedColor) {
         if (wm == null) return;
-        if (ubarActive == 4) {
+        if (ubarActive == 4 && prefs.getBoolean("phone_top", true)) {
             want0 = new HashMap<>(want0);
             want0.put("ptop", ptopRect());
         }

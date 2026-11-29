@@ -29,8 +29,8 @@ public class MainActivity extends Activity {
     private TextView forumInfo;
     private LinearLayout root;
     private LinearLayout cur;
-    private LinearLayout pageWa, pageFb, pageFo, pageMs, pageIg;
-    private Button tabWa, tabFb, tabFo, tabMs, tabIg;
+    private LinearLayout pageBar, pageWa, pageIg, pagePhone, pageAutres;
+    private Button tabBar, tabWa, tabIg, tabPhone, tabAutres;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,63 +51,76 @@ public class MainActivity extends Activity {
         status.setTextSize(17);
         status.setPadding(0, 0, 0, dp(8));
         root.addView(status);
-
         button("Ouvrir les réglages d'accessibilité",
                 v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-
         summary = new TextView(this);
         summary.setPadding(0, dp(8), 0, 0);
         root.addView(summary);
 
-        // ---------- Choix de l'application ----------
-        LinearLayout apps = new LinearLayout(this);
-        apps.setOrientation(LinearLayout.HORIZONTAL);
-        apps.setPadding(0, dp(16), 0, 0);
-        tabWa = new Button(this);
-        tabWa.setText("WhatsApp");
-        tabFb = new Button(this);
-        tabFb.setText("Facebook");
-        tabFo = new Button(this);
-        tabFo.setText("Forum");
-        LinearLayout.LayoutParams third = new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        apps.addView(tabWa, third);
-        apps.addView(tabFb, third);
-        apps.addView(tabFo, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        tabMs = new Button(this);
-        tabMs.setText("Messenger");
-        apps.addView(tabMs, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        tabIg = new Button(this);
-        tabIg.setText("Instagram");
-        apps.addView(tabIg, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        for (Button b : new Button[]{tabWa, tabFb, tabFo, tabMs, tabIg}) {
-            b.setTextSize(11);
-            b.setAllCaps(false);
-        }
-        root.addView(apps);
-        pageWa = new LinearLayout(this);
-        pageWa.setOrientation(LinearLayout.VERTICAL);
-        pageFb = new LinearLayout(this);
-        pageFb.setOrientation(LinearLayout.VERTICAL);
-        pageFo = new LinearLayout(this);
-        pageFo.setOrientation(LinearLayout.VERTICAL);
-        root.addView(pageWa);
-        root.addView(pageFb);
-        root.addView(pageFo);
-        pageMs = new LinearLayout(this);
-        pageMs.setOrientation(LinearLayout.VERTICAL);
-        root.addView(pageMs);
-        tabMs.setOnClickListener(v -> showPage(3));
-        pageIg = new LinearLayout(this);
-        pageIg.setOrientation(LinearLayout.VERTICAL);
-        root.addView(pageIg);
-        tabIg.setOnClickListener(v -> showPage(4));
-        tabWa.setOnClickListener(v -> showPage(0));
-        tabFb.setOnClickListener(v -> showPage(1));
-        tabFo.setOnClickListener(v -> showPage(2));
+        // ---------- Onglets : une page par thème ----------
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setPadding(0, dp(16), 0, 0);
+        tabBar = tabButton(tabs, "Barre");
+        tabWa = tabButton(tabs, "WhatsApp");
+        tabIg = tabButton(tabs, "Instagram");
+        tabPhone = tabButton(tabs, "Téléphone");
+        tabAutres = tabButton(tabs, "Autres");
+        root.addView(tabs);
+        tabBar.setOnClickListener(v -> showPage(0));
+        tabWa.setOnClickListener(v -> showPage(1));
+        tabIg.setOnClickListener(v -> showPage(2));
+        tabPhone.setOnClickListener(v -> showPage(3));
+        tabAutres.setOnClickListener(v -> showPage(4));
 
+        pageBar = page();
+        pageWa = page();
+        pageIg = page();
+        pagePhone = page();
+        pageAutres = page();
+
+        // ---------- Page Barre ----------
+        cur = pageBar;
+        title("Barre du bas");
+        help("Une seule barre, en bas de WhatsApp, d'Instagram, de Messages et de Téléphone : "
+                + "Discussions WhatsApp, Messages Instagram, Messages, Téléphone. "
+                + "Elle disparaît dans une discussion WhatsApp ou Instagram, et dans une conversation Messages, "
+                + "ou quand le clavier est ouvert.");
+        check("ubar_on", "Afficher la barre", true);
+        number("ubar_h", 78, 30, 120, "Hauteur de la barre (dp)");
+        number("ubar_sep", 6, 0, 40, "Position du trait de séparation (dp depuis le haut de la barre)");
+        hex("ubar_col_wa", "#080E15", "Fond sur WhatsApp");
+        hex("ubar_col_ig", "#000000", "Fond sur Instagram");
+        hex("ubar_col_sms", "#10131A", "Fond sur Messages");
+        hex("ubar_col_phone", "#000000", "Fond sur Téléphone");
+        button("Personnaliser la barre dans WhatsApp", v -> openApp("com.whatsapp", "adjust"));
+
+        title("Réinitialiser");
+        button("Effacer toutes les personnalisations", v -> {
+            SharedPreferences.Editor ed = prefs.edit();
+            for (String k : prefs.getAll().keySet()) {
+                if (k.startsWith("adj:") || k.startsWith("col:") || k.startsWith("shape:")) ed.remove(k);
+            }
+            ed.apply();
+            toast("Personnalisations effacées");
+        });
+
+        title("Diagnostic");
+        help("À envoyer en cas de problème : le journal indique ce que l'app a vu et fait.");
+        button("Afficher", v -> dumpView.setText(MaskService.diagnostic()));
+        button("Copier", v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("diagnostic", MaskService.diagnostic()));
+            toast("Copié");
+        });
+        dumpView = new TextView(this);
+        dumpView.setTextIsSelectable(true);
+        dumpView.setTextSize(10);
+        dumpView.setTypeface(Typeface.MONOSPACE);
+        cur.addView(dumpView);
+
+        // ---------- Page WhatsApp ----------
         cur = pageWa;
-
         // ---------- Éléments masqués ----------
         title("Éléments masqués");
         help("Les caches restent en place tant que tu es sur l'écran principal de WhatsApp.");
@@ -167,8 +180,36 @@ public class MainActivity extends Activity {
             toast("Apprentissage effacé");
         });
 
-        // ---------- Page Facebook ----------
-        cur = pageFb;
+
+        // ---------- Page Instagram ----------
+        cur = pageIg;
+        title("Instagram");
+        help("Les caches se posent sur les écrans à risque. Coche ceux que tu veux garder.");
+        check("ig_enabled", "Activer sur Instagram", true);
+        check("ig_home", "Accueil « Pour vous » : haut de l'écran masqué (sauf le cœur et l'avion)", true);
+        check("mask_recent", "Page Récent : haut et colonne de droite", true);
+        check("mask_menu", "Menu d'une conversation : premier bouton (Profil ou Ajouter)", true);
+        check("mask_notif", "Page Notifications : tout masqué sous l'en-tête", true);
+        check("mask_sugg", "Demandes de suivi : suggestions masquées", true);
+        check("mask_reel", "Reels : ligne de l'auteur (invisible, avale les appuis)", true);
+        check("mask_chat", "Conversation : nom et photo en haut (invisible)", true);
+        check("mask_chatpic", "Conversation : petites photos de profil (invisibles)", true);
+        hex("igcolor", MaskService.DEFAULT_COLOR_IG, "Couleur des caches");
+        button("Personnaliser les blocs dans Instagram", v -> openApp(igPackage(), "adjust"));
+
+        // ---------- Page Téléphone ----------
+        cur = pagePhone;
+        title("Téléphone");
+        help("En haut à gauche : trois boutons, Clavier, Récents et Contacts. "
+                + "En bas, la barre commune ouvre Récents quand la case ci-dessous est cochée.");
+        check("phone_top", "Boutons du haut (Clavier, Récents, Contacts)", true);
+        number("phone_icon", 30, 16, 44, "Taille des icônes du haut (dp)");
+        hex("phone_col", "#000000", "Fond des boutons du haut");
+        check("phone_bar_recent", "Bouton Téléphone de la barre du bas : ouvre Récents", true);
+        help("Le trait et la hauteur de la barre se règlent dans la page Barre.");
+
+        // ---------- Autres applications : Facebook, Forum, Messenger ----------
+        cur = pageAutres;
         title("Facebook");
         help("Barre du bas : les boutons cochés sont masqués et bloqués en permanence.");
         check("fb_enabled", "Activer sur Facebook", true);
@@ -201,7 +242,7 @@ public class MainActivity extends Activity {
         });
 
         // ---------- Page Forum ----------
-        cur = pageFo;
+        cur = pageAutres;
         title("Forum");
         help("Barre du bas à 5 cases. La 3e ouvre tes Enregistrements Facebook, la 5e ouvre Messenger.");
         check("fo_enabled", "Activer sur Forum", true);
@@ -242,7 +283,7 @@ public class MainActivity extends Activity {
         });
 
         // ---------- Page Messenger ----------
-        cur = pageMs;
+        cur = pageAutres;
         title("Messenger");
         help("Barre du bas à 4 cases. La 4e devient un bouton qui ramène sur Forum.");
         check("ms_enabled", "Activer sur Messenger", true);
@@ -267,58 +308,42 @@ public class MainActivity extends Activity {
         hex("mscolor", MaskService.DEFAULT_COLOR_MS, "Couleur de la barre de Messenger");
         button("Personnaliser les blocs dans Messenger", v -> openApp("com.facebook.orca", "adjust"));
 
-        // ---------- Page Instagram ----------
-        cur = pageIg;
-        title("Instagram");
-        help("Masque la section « Suggestions » en bas de l'écran Notifications.");
-        check("ig_enabled", "Activer sur Instagram", true);
-        hex("igcolor", MaskService.DEFAULT_COLOR_IG, "Couleur du cache");
-        button("Personnaliser le bloc dans Instagram",
-                v -> openApp("com.instagram.android", "adjust"));
 
-        // ---------- Diagnostic (commun) ----------
+        // ---------- Diagnostic ----------
         cur = root;
-        title("Barre unique : WhatsApp et Instagram");
-        help("Une seule barre en bas, qui remplace l'ancienne barre de WhatsApp. Elle apparaît "
-                + "sur la liste de WhatsApp, dans Instagram, dans Messages et dans Téléphone : "
-                + "Discussions WhatsApp, Messages Instagram, Messages, Téléphone. "
-                + "Dans WhatsApp et Instagram, elle disparaît dans une discussion. "
-                + "Son fond sombre change selon l'application. Dans Messages, elle disparaît dans une conversation.");
-        check("ubar_on", "Afficher la barre unique", true);
-        number("ubar_h", 78, 30, 120, "Hauteur de la barre, en dp");
+    }
 
-        help("Pour la placer au pixel : touche « Personnaliser » sur Barre unique dans le "
-                + "panneau, comme pour les autres blocs.");
-        title("Personnalisation");
-        help("Chaque bloc peut être déplacé, redimensionné, recoloré et changé de forme "
-                + "avec le bouton « Personnaliser les blocs » de chaque application.");
-        button("Effacer toutes les personnalisations", v -> {
-            SharedPreferences.Editor ed = prefs.edit();
-            for (String k : prefs.getAll().keySet()) {
-                if (k.startsWith("adj:") || k.startsWith("col:") || k.startsWith("shape:")) ed.remove(k);
-            }
-            ed.apply();
-            toast("Personnalisations effacées");
-        });
-        title("Diagnostic");
-        help("À envoyer en cas de problème : le journal indique ce que l'app a vu et fait.");
-        button("Afficher", v -> dumpView.setText(MaskService.diagnostic()));
-        button("Copier", v -> {
-            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("diagnostic", MaskService.diagnostic()));
-            toast("Copié");
-        });
-        dumpView = new TextView(this);
-        dumpView.setTextIsSelectable(true);
-        dumpView.setTextSize(10);
-        dumpView.setTypeface(Typeface.MONOSPACE);
-        root.addView(dumpView);
+    /** Une page du panneau : vide au départ, remplie par onCreate. */
+    private LinearLayout page() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        root.addView(l);
+        return l;
+    }
+
+    private Button tabButton(LinearLayout row, String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(11);
+        b.setAllCaps(false);
+        row.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return b;
+    }
+
+    /** Le paquet d'Instagram à ouvrir : DF Instagram s'il est installé. */
+    private String igPackage() {
+        try {
+            getPackageManager().getPackageInfo("com.dfinstagram.android", 0);
+            return "com.dfinstagram.android";
+        } catch (Exception e) {
+            return "com.instagram.android";
+        }
     }
 
     private void showPage(int page) {
-        LinearLayout[] pages = {pageWa, pageFb, pageFo, pageMs, pageIg};
-        Button[] tabs = {tabWa, tabFb, tabFo, tabMs, tabIg};
-        for (int i = 0; i < 5; i++) {
+        LinearLayout[] pages = {pageBar, pageWa, pageIg, pagePhone, pageAutres};
+        Button[] tabs = {tabBar, tabWa, tabIg, tabPhone, tabAutres};
+        for (int i = 0; i < pages.length; i++) {
             pages[i].setVisibility(i == page ? android.view.View.VISIBLE : android.view.View.GONE);
             tabs[i].setTextColor(i == page ? 0xFF4CAF50 : 0xFF888888);
         }
@@ -347,14 +372,10 @@ public class MainActivity extends Activity {
             if (k.startsWith("cls:")) screens++;
             if (k.startsWith("go:")) shortcuts++;
         }
-        int masks = 0;
-        for (String k : new String[]{"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt"}) {
-            if (prefs.getBoolean(k, true)) masks++;
-        }
         String list = prefs.getString("liste", "").trim();
-        summary.setText(masks + " caches actifs"
-                + "\nMacro : " + (list.isEmpty() ? "désactivée" : "liste « " + list + " »")
-                + "\nÉcrans connus : " + screens + ", boutons anticipés : " + shortcuts);
+        summary.setText("Barre : " + (prefs.getBoolean("ubar_on", true) ? "active" : "désactivée")
+                + "\nMacro WhatsApp : " + (list.isEmpty() ? "désactivée" : "liste « " + list + " »")
+                + "\nÉcrans WhatsApp connus : " + screens + ", boutons anticipés : " + shortcuts);
     }
 
     // ---------- Petits outils d'interface ----------
