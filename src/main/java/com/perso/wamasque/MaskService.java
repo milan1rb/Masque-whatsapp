@@ -15,6 +15,7 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -53,7 +54,7 @@ public class MaskService extends AccessibilityService {
     private static String lastLogMsg = "";
 
     private static final int COLOR_TEST = 0x88FF0000;
-    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1"};
+    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar"};
     static final String DEFAULT_COLOR_MS = "#000000";
     static final String DEFAULT_COLOR_FO = "#242526";
     static final String MESSENGER = "com.facebook.orca";
@@ -70,6 +71,11 @@ public class MaskService extends AccessibilityService {
     private final Map<String, View> slots = new HashMap<>();
     private boolean scheduled = false;
     private boolean inWhatsApp = false;
+    // Barre unique : WhatsApp, Discussions Instagram, Messages, Téléphone
+    private boolean ubarOn = false;        // faut-il la dessiner maintenant ?
+    private boolean ubarWaHome = false;    // WhatsApp montre sa liste (barre du bas visible)
+    private int ubarActive = 0;            // 1 = WhatsApp, 2 = Instagram, 0 = autre
+    private long ubarTapTime = 0;          // anti-rebond des appuis
     private long lastDumpTime = 0;
     private String launcherPkg = "";
     private int W = 1080, H = 2400;
@@ -348,6 +354,11 @@ public class MaskService extends AccessibilityService {
             return;
         }
         String pkg = String.valueOf(active.getPackageName());
+        ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : 0);
+        if (!isWa(pkg) && !isInsta(pkg)) ubarOn = false;
+        if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
+            prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
+        }
         if (pkg.equals(FB)) {
             handleFacebook(active, SystemClock.uptimeMillis());
             return;
@@ -367,7 +378,7 @@ public class MaskService extends AccessibilityService {
             handleMessenger(active, SystemClock.uptimeMillis());
             return;
         }
-        if (pkg.equals(INSTA)) {
+        if (isInsta(pkg)) {
             handleInstagram(active, SystemClock.uptimeMillis());
             return;
         }
@@ -409,6 +420,9 @@ public class MaskService extends AccessibilityService {
         if (prefs.getBoolean("tune", false)) showTuner(); else hideTuner();
         if (prefs.getBoolean("adjust", false)) showAdjuster(); else hideAdjuster();
         Scan sc = scan(now);
+        // la barre unique n'apparaît que sur la liste de WhatsApp, pas dans une discussion
+        ubarWaHome = sc.home;
+        ubarOn = prefs.getBoolean("ubar_on", true) && sc.home;
 
         if (sc.bigOther) {
             // une discussion (ou un autre écran complet) est passée devant : retrait immédiat
@@ -1074,6 +1088,10 @@ public class MaskService extends AccessibilityService {
         if (!own.isEmpty() && !dimMasks) {
             try { return Color.parseColor(own); } catch (Exception ignored) { }
         }
+        if (key.equals("ubar")) {
+            try { return Color.parseColor(prefs.getString("ubar_color", "#080E15").trim()); }
+            catch (Exception e) { return Color.BLACK; }
+        }
         if (key.startsWith("ig")) {
             try {
                 return Color.parseColor(prefs.getString("igcolor", DEFAULT_COLOR_IG).trim());
@@ -1552,6 +1570,172 @@ public class MaskService extends AccessibilityService {
     private final List<AccessibilityNodeInfo> foNodes = new ArrayList<>();
 
     // Appui sur la fausse barre : même fonctionnement que la barre d'origine
+    // ---------- Barre unique : WhatsApp, Instagram, Messages, Téléphone ----------
+
+    static boolean isInsta(CharSequence pkg) {
+        if (pkg == null) return false;
+        String s = pkg.toString().toLowerCase(Locale.ROOT);
+        return s.equals(INSTA) || s.contains("instagram");
+    }
+
+    private Rect ubarRect() {
+        Rect b = barGeom();
+        return new Rect(0, b.bottom - dp(prefs.getInt("ubar_h", 56)), W, b.bottom);
+    }
+
+    private void ubarTap(float fx) {
+        long now = SystemClock.uptimeMillis();
+        if (now - ubarTapTime < 500) return;
+        ubarTapTime = now;
+        int slot = Math.max(1, Math.min(4, (int) (fx / (W / 4f)) + 1));
+        switch (slot) {
+            case 1: ubarWhatsApp(); break;
+            case 2: ubarInstagram(); break;
+            case 3: ubarSms(); break;
+            default: ubarPhone(); break;
+        }
+    }
+
+    /** Discussions WhatsApp : sur la liste, on touche l'onglet ; ailleurs, on ouvre WhatsApp. */
+    private void ubarWhatsApp() {
+        if (ubarActive == 1) {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null) {
+                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("Discussions")) {
+                    if (!n.isVisibleToUser()) continue;
+                    AccessibilityNodeInfo c = clickableNode(n);
+                    try {
+                        if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+                    } catch (Exception ignored) { }
+                }
+            }
+            return;
+        }
+        Intent i = getPackageManager().getLaunchIntentForPackage("com.whatsapp");
+        if (i == null) i = getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b");
+        if (i == null) { log("Barre : WhatsApp introuvable"); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+        log("Barre : WhatsApp ouvert");
+    }
+
+    /** Messages Instagram : ouvre directement la boîte de réception, dans la bonne application. */
+    private void ubarInstagram() {
+        String pkg = prefs.getString("ig_pkg", INSTA);
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("instagram://direct-inbox"));
+        i.setPackage(pkg);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            log("Barre : messages Instagram ouverts (" + pkg + ")");
+            return;
+        } catch (Exception ignored) { }
+        Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (launch == null) { log("Barre : Instagram introuvable"); return; }
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(launch);
+    }
+
+    private void ubarSms() {
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            log("Barre : application Messages ouverte");
+        } catch (Exception e) {
+            log("Barre : application Messages introuvable");
+        }
+    }
+
+    private void ubarPhone() {
+        Intent i = new Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            log("Barre : téléphone ouvert");
+        } catch (Exception e) {
+            log("Barre : téléphone introuvable");
+        }
+    }
+
+    private Paint strokePaint() {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(iconColor);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(dp(2) + dp(1) / 3f);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        return p;
+    }
+
+    /** Avion en papier, comme l'icône Messages d'Instagram. */
+    private void drawPlane(Canvas c, Rect g) {
+        Paint p = strokePaint();
+        int cx = g.centerX(), cy = g.centerY();
+        float s = dp(13);
+        Path tri = new Path();
+        tri.moveTo(cx - s, cy - s * 0.25f);
+        tri.lineTo(cx + s, cy - s);
+        tri.lineTo(cx + s * 0.1f, cy + s);
+        tri.close();
+        c.drawPath(tri, p);
+        Path fold = new Path();
+        fold.moveTo(cx - s, cy - s * 0.25f);
+        fold.lineTo(cx + s * 0.1f, cy + s * 0.2f);
+        fold.lineTo(cx + s, cy - s);
+        c.drawPath(fold, p);
+    }
+
+    /** Enveloppe, pour les messages du téléphone. */
+    private void drawEnvelope(Canvas c, Rect g) {
+        Paint p = strokePaint();
+        int cx = g.centerX(), cy = g.centerY();
+        float s = dp(12);
+        c.drawRoundRect(cx - s, cy - s * 0.75f, cx + s, cy + s * 0.75f, dp(2), dp(2), p);
+        Path v = new Path();
+        v.moveTo(cx - s, cy - s * 0.75f);
+        v.lineTo(cx, cy + s * 0.1f);
+        v.lineTo(cx + s, cy - s * 0.75f);
+        c.drawPath(v, p);
+    }
+
+    /** Combiné téléphonique, dessiné en courbes. */
+    private void drawPhone(Canvas c, Rect g) {
+        Paint p = strokePaint();
+        int cx = g.centerX(), cy = g.centerY();
+        float s = dp(12);
+        Path ph = new Path();
+        ph.moveTo(cx - s * 0.9f, cy - s * 0.95f);
+        ph.quadTo(cx - s * 1.05f, cy + s * 0.05f, cx - s * 0.2f, cy + s * 0.2f);
+        ph.quadTo(cx + s * 0.3f, cy + s * 0.35f, cx + s * 0.95f, cy + s * 0.95f);
+        ph.quadTo(cx + s * 1.05f, cy + s * 0.1f, cx + s * 0.9f, cy - s * 0.1f);
+        ph.quadTo(cx + s * 0.4f, cy - s * 0.85f, cx - s * 0.9f, cy - s * 0.95f);
+        c.drawPath(ph, p);
+    }
+
+    private void drawUnifiedBar(Canvas c, Rect g) {
+        Paint line = new Paint();
+        line.setColor(0xFF3A3B3C);
+        c.drawRect(g.left, g.top, g.right, g.top + Math.max(1, dp(1) / 2), line);
+        float w = g.width() / 4f;
+        for (int i = 1; i <= 4; i++) {
+            Rect cell = new Rect((int) (g.left + (i - 1) * w), g.top, (int) (g.left + i * w), g.bottom);
+            boolean active = i == ubarActive;
+            if (active) {
+                Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
+                pill.setColor(0xFF3A3B3C);
+                float pw = dp(32), ph = dp(17);
+                c.drawRoundRect(cell.centerX() - pw, cell.centerY() - ph,
+                        cell.centerX() + pw, cell.centerY() + ph, ph, ph, pill);
+            }
+            iconColor = active ? 0xFFFFFFFF : 0xFFE4E6EB;
+            if (i == 1) drawChat(c, cell, active);
+            else if (i == 2) drawPlane(c, cell);
+            else if (i == 3) drawEnvelope(c, cell);
+            else drawPhone(c, cell);
+            iconColor = 0xFFFFFFFF;
+        }
+    }
+
     private void fakeBarTap(float x) {
         int slot = Math.max(1, Math.min(5, (int) (x / (W / 5f)) + 1));
         if (slot == 3 && prefs.getBoolean("fo3", true)) { openSaved(); return; }
@@ -1979,8 +2163,11 @@ public class MaskService extends AccessibilityService {
     private Rect igSugg = null;
     private boolean igLogged = false;
 
+    private boolean igChat = false;
+
     private void handleInstagram(AccessibilityNodeInfo root, long now) {
         adjusterTick();
+        ubarOn = prefs.getBoolean("ubar_on", true) && !igChat;
         inWhatsApp = false;
         inFacebook = false;
         phase = 0;
@@ -1993,6 +2180,7 @@ public class MaskService extends AccessibilityService {
         if (now - igCheck > 250) {
             igCheck = now;
             igSugg = null;
+            igChat = editableAtBottom(root);
             // l'écran Notifications : son titre est en haut de l'écran
             boolean notifs = false;
             for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("Notifications")) {
@@ -2022,6 +2210,16 @@ public class MaskService extends AccessibilityService {
         }
         showMasks(want, 0);
         schedule(120);
+    }
+
+    /** Une conversation ouverte : son champ de saisie est en bas de l'écran. */
+    private boolean editableAtBottom(AccessibilityNodeInfo root) {
+        List<Item> items = new ArrayList<>();
+        collect(root, 0, items, 900);
+        for (Item it : items) {
+            if (it.visible && it.node.isEditable() && it.r.centerY() > H * 0.7) return true;
+        }
+        return false;
     }
 
     // Haut de la barre de navigation d'Instagram, mesuré sur ses onglets
@@ -2206,6 +2404,7 @@ public class MaskService extends AccessibilityService {
             case "fbsvback": return "Enregistrements · flèche";
             case "fbsvforum": return "Enregistrements · raccourci Forum";
             case "ig1": return "Instagram · Suggestions";
+            case "ubar": return "Barre unique";
             default:
                 if (key.startsWith("fb")) return "Facebook · case " + key.substring(2);
                 if (key.startsWith("fo")) return "Forum · case " + key.substring(2);
@@ -2434,7 +2633,8 @@ public class MaskService extends AccessibilityService {
         {
             {
                 {
-                    if (key.equals("fobar")) drawFakeBar(c, g);
+                    if (key.equals("ubar")) drawUnifiedBar(c, g);
+                    else if (key.equals("fobar")) drawFakeBar(c, g);
                     else if (key.equals("msbar")) drawMsBar(c, g);
                     else if (key.equals("fbsvforum")) { logoScale = 0.78f; drawForumLogo(c, g); logoScale = 1f; }
                     else if (key.equals("fo5")) drawMessenger(c, g);
@@ -2499,7 +2699,7 @@ public class MaskService extends AccessibilityService {
         boolean tab = key.equals("actus") || key.equals("commu")
                 || key.equals("disctxt") || key.equals("appelstxt");
         int m = (key.startsWith("fb") || key.startsWith("fo") || key.startsWith("ms")
-                || key.startsWith("ig"))
+                || key.startsWith("ig") || key.equals("ubar"))
                 ? 0 : prefs.getInt("margin", 8);   // marge permanente, réglable
         Rect g = tab ? new Rect(r.left - m, r.top + dp(1), r.right + m, r.bottom + m)
                      : new Rect(r.left - m, r.top - m, r.right + m, r.bottom + m);
@@ -2619,6 +2819,10 @@ public class MaskService extends AccessibilityService {
     // les petites fenêtres ci-dessous ne servent plus qu'à bloquer le toucher.
     private void showMasks(Map<String, Rect> want0, int unusedColor) {
         if (wm == null) return;
+        if (ubarOn && !want0.containsKey("ubar")) {
+            want0 = new HashMap<>(want0);
+            want0.put("ubar", ubarRect());
+        }
         lastShownRaw = new HashMap<>(want0);
         Map<String, Rect> want = applyUser(want0);      // réglages à la main de chaque bloc
         shownKeys.clear();
@@ -2683,6 +2887,10 @@ public class MaskService extends AccessibilityService {
                 else if (key.equals("fbsvforum")) v.setOnClickListener(x -> openForum());
                 else if (key.equals("msbar")) v.setOnTouchListener((vv, ev) -> {
                     if (ev.getAction() == android.view.MotionEvent.ACTION_UP) msBarTap(ev.getRawX());
+                    return true;
+                });
+                else if (key.equals("ubar")) v.setOnTouchListener((vv, ev) -> {
+                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) ubarTap(ev.getRawX());
                     return true;
                 });
                 else if (key.equals("fobar")) v.setOnTouchListener((vv, ev) -> {

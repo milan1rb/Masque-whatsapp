@@ -6,4 +6,3 @@ dependencyResolutionManagement {
 }
 rootProject.name = "WaMasque"
 
-include(":insta")
