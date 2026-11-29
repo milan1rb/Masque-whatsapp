@@ -1938,7 +1938,7 @@ public class MaskService extends AccessibilityService {
         int st = 0;
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         if (id > 0) st = getResources().getDimensionPixelSize(id);
-        return new Rect(0, st, dp(168), st + dp(56));
+        return new Rect(0, st, dp(168), st + dp(prefs.getInt("phone_top_h", 56)));   // hauteur réglable
     }
 
     private void drawPhoneTop(Canvas c, Rect g) {
