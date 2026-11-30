@@ -6,3 +6,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "WaMasque"
 
+include(":kiwi")

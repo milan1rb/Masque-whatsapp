@@ -36,15 +36,18 @@ jobs:
         run: grep -q BUILD_FAILED /tmp/build.log && exit 1 || true
       - run: |
           cp build/outputs/apk/debug/*.apk WaMasque.apk
+          cp kiwi/build/outputs/apk/debug/*.apk KiwiMasque.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apks
           path: |
             WaMasque.apk
+            KiwiMasque.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Masques (build ${{ github.run_number }})
           files: |
             WaMasque.apk
+            KiwiMasque.apk
           make_latest: true
