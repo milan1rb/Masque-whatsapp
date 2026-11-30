@@ -44,8 +44,9 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView help = new TextView(this);
-        help.setText("Dans Kiwi Browser, quand tu es dans un groupe d'onglets, le « + » en bas à droite "
-                + "appuie sur le bouton Accueil en haut à gauche.");
+        help.setText("Dans Kiwi Browser, dans un groupe d'onglets : le « + » en bas à droite ouvre "
+                + "la nouvelle page normalement, puis le bouton Accueil en haut à gauche est pressé "
+                + "après le délai ci-dessous.");
         help.setTextSize(14);
         help.setPadding(0, 0, 0, dp(12));
         root.addView(help);
@@ -67,12 +68,12 @@ public class MainActivity extends Activity {
         EditText delay = new EditText(this);
         delay.setSingleLine(true);
         delay.setInputType(InputType.TYPE_CLASS_NUMBER);
-        delay.setText(String.valueOf(prefs.getInt("delay", 300)));
+        delay.setText(String.valueOf(prefs.getInt("delay", 800)));
         delay.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
             public void onTextChanged(CharSequence c, int a, int b, int d) { }
             public void afterTextChanged(Editable e) {
-                int v = 300;
+                int v = 800;
                 try { v = Integer.parseInt(e.toString().trim()); } catch (Exception ignored) { }
                 prefs.edit().putInt("delay", Math.max(0, Math.min(3000, v))).apply();
             }
