@@ -211,6 +211,12 @@ public class MainActivity extends Activity {
 
         // ---------- Autres applications : Facebook, Forum, Messenger ----------
         cur = pageAutres;
+        title("Kiwi Browser");
+        help("Dans un groupe d'onglets, le « + » en bas à droite ouvre une page d'accueil : "
+                + "il appuie sur le bouton Accueil en haut à gauche.");
+        check("kiwi_on", "Activer sur Kiwi Browser", true);
+
+        cur = pageAutres;
         title("Facebook");
         help("Barre du bas : les boutons cochés sont masqués et bloqués en permanence.");
         check("fb_enabled", "Activer sur Facebook", true);

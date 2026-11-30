@@ -55,7 +55,7 @@ public class MaskService extends AccessibilityService {
     private static String lastLogMsg = "";
 
     private static final int COLOR_TEST = 0x88FF0000;
-    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14"};
+    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14", "kplus"};
     static final String DEFAULT_COLOR_MS = "#000000";
     static final String DEFAULT_COLOR_FO = "#242526";
     static final String MESSENGER = "com.facebook.orca";
@@ -392,6 +392,19 @@ public class MaskService extends AccessibilityService {
         }
 
         if (!pkg.equals("com.android.systemui")) inFacebook = false;
+        if (pkg.equals(KIWI) && prefs.getBoolean("kiwi_on", true)) {
+            // Kiwi Browser : le « + » de la rangée du bas d'un groupe d'onglets devient le bouton Accueil
+            hidePicker();
+            hideTuner();
+            hideAdjuster();
+            Map<String, Rect> k = new HashMap<>();
+            Rect plus = kiwiPlusRect(active);
+            if (plus != null) k.put("kplus", plus);
+            showMasks(k, 0);
+            inWhatsApp = false;
+            phase = 0;
+            return;
+        }
         if (!isWa(pkg)) {
             hidePicker();
             hideTuner();
@@ -1589,6 +1602,34 @@ public class MaskService extends AccessibilityService {
         if (pkg == null) return false;
         String s = pkg.toString().toLowerCase(Locale.ROOT);
         return s.equals("com.android.phone") || s.contains("dialer");
+    }
+
+    static final String KIWI = "com.kiwibrowser.browser";
+    private boolean kiwiLogged = false;
+
+    /** Le « + » en bas à droite d'un groupe d'onglets de Kiwi, s'il est visible. */
+    private Rect kiwiPlusRect(AccessibilityNodeInfo root) {
+        List<Item> items = new ArrayList<>();
+        collect(root, 0, items, 800);
+        for (Item it : items) {
+            if (!it.visible || it.r.isEmpty()) continue;
+            if (it.r.centerY() < H * 0.9f || it.r.centerX() < W * 0.8f || it.r.width() > W * 0.3f) continue;
+            AccessibilityNodeInfo c = clickableNode(it.node);
+            if (c == null || !c.isClickable()) continue;
+            if (!kiwiLogged) {
+                kiwiLogged = true;
+                log("Kiwi : « + » trouvé en " + it.r.toShortString());
+            }
+            return new Rect(it.r);
+        }
+        kiwiLogged = false;
+        return null;
+    }
+
+    /** Touche le bouton Accueil en haut à gauche de Kiwi. */
+    private void kiwiHomeTap() {
+        tapXY(W * 0.065f, H * 0.0625f);
+        log("Kiwi : bouton Accueil touché à la place du « + »");
     }
 
     static boolean isInsta(CharSequence pkg) {
@@ -3258,7 +3299,7 @@ public class MaskService extends AccessibilityService {
         @Override
         protected void onDraw(Canvas c) {
             for (Map.Entry<String, Rect> e : shown.entrySet()) {
-                if (e.getKey().matches("ig(9|1[0-4])")) continue;   // caches invisibles : ils avalent juste l'appui
+                if (e.getKey().matches("ig(9|1[0-4])") || e.getKey().equals("kplus")) continue;   // caches invisibles : ils avalent juste l'appui
                 Rect g = maskRect(e.getKey(), e.getValue());
                 paint.setColor(maskColor(e.getKey()));
                 int shape = prefs.getInt("shape:" + e.getKey(), -1);
@@ -3372,7 +3413,7 @@ public class MaskService extends AccessibilityService {
         boolean tab = key.equals("actus") || key.equals("commu")
                 || key.equals("disctxt") || key.equals("appelstxt");
         int m = (key.startsWith("fb") || key.startsWith("fo") || key.startsWith("ms")
-                || key.startsWith("ig") || key.equals("ubar") || key.equals("ptop"))
+                || key.startsWith("ig") || key.equals("ubar") || key.equals("ptop") || key.equals("kplus"))
                 ? 0 : prefs.getInt("margin", 8);   // marge permanente, réglable
         Rect g = tab ? new Rect(r.left - m, r.top + dp(1), r.right + m, r.bottom + m)
                      : new Rect(r.left - m, r.top - m, r.right + m, r.bottom + m);
@@ -3573,6 +3614,10 @@ public class MaskService extends AccessibilityService {
                 });
                 else if (key.equals("ubar")) v.setOnTouchListener((vv, ev) -> {
                     if (ev.getAction() == android.view.MotionEvent.ACTION_UP) ubarTap(ev.getRawX());
+                    return true;
+                });
+                else if (key.equals("kplus")) v.setOnTouchListener((vv, ev) -> {
+                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) kiwiHomeTap();
                     return true;
                 });
                 else if (key.equals("ptop")) v.setOnTouchListener((vv, ev) -> {
