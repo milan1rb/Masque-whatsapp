@@ -1712,6 +1712,15 @@ public class MaskService extends AccessibilityService {
 
     private void ubarPhone() {
         if (ubarActive == 4 && prefs.getBoolean("phone_bar_recent", true)) { dialerGo(1); return; }
+        if (prefs.getBoolean("phone_bar_recent", true)) {
+            // ouverture directe du journal d'appels (onglet Récents) ; sinon on touche l'onglet
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.provider.CallLog.Calls.CONTENT_URI)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                log("Barre : journal d'appels ouvert");
+                return;
+            } catch (Exception ignored) { }
+        }
         Intent i = new Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(i);
