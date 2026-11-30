@@ -1718,6 +1718,12 @@ public class MaskService extends AccessibilityService {
             log("Barre : téléphone ouvert");
         } catch (Exception e) {
             log("Barre : téléphone introuvable");
+            return;
+        }
+        if (prefs.getBoolean("phone_bar_recent", true)) {
+            // le bouton ouvre l'onglet Récents : on le touche une fois l'application installée à l'écran
+            handler.postDelayed(() -> dialerGo(1), 800);
+            handler.postDelayed(() -> dialerGo(1), 1400);
         }
     }
 
