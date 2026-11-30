@@ -23,6 +23,7 @@ public class KiwiService extends AccessibilityService {
     static volatile boolean running = false;
 
     private WindowManager wm;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private View plus;
     private int screenW, screenH;
 
@@ -116,8 +117,13 @@ public class KiwiService extends AccessibilityService {
         plus = null;
     }
 
-    /** Touche le bouton Accueil, en haut à gauche de Kiwi. */
+    /** Touche le bouton Accueil, après le délai réglé dans l'application. */
     private void homeTap() {
+        int delay = getSharedPreferences("kiwi", MODE_PRIVATE).getInt("delay", 300);
+        handler.postDelayed(this::tapHomeNow, delay);
+    }
+
+    private void tapHomeNow() {
         float x = screenW * 0.065f, y = screenH * 0.0625f;
         Path p = new Path();
         p.moveTo(x, y);

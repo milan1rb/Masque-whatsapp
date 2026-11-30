@@ -1,6 +1,10 @@
 package com.perso.kiwimasque;
 
 import android.app.Activity;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.widget.EditText;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -54,6 +58,26 @@ public class MainActivity extends Activity {
             refresh();
         });
         root.addView(on);
+
+        TextView dl = new TextView(this);
+        dl.setText("Délai avant l'appui sur Accueil (en millisecondes, 0 à 3000)");
+        dl.setTextSize(14);
+        dl.setPadding(0, dp(8), 0, 0);
+        root.addView(dl);
+        EditText delay = new EditText(this);
+        delay.setSingleLine(true);
+        delay.setInputType(InputType.TYPE_CLASS_NUMBER);
+        delay.setText(String.valueOf(prefs.getInt("delay", 300)));
+        delay.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            public void onTextChanged(CharSequence c, int a, int b, int d) { }
+            public void afterTextChanged(Editable e) {
+                int v = 300;
+                try { v = Integer.parseInt(e.toString().trim()); } catch (Exception ignored) { }
+                prefs.edit().putInt("delay", Math.max(0, Math.min(3000, v))).apply();
+            }
+        });
+        root.addView(delay);
 
         Button acc = new Button(this);
         acc.setText("Ouvrir les réglages d'accessibilité");
