@@ -2854,17 +2854,21 @@ public class MaskService extends AccessibilityService {
 
     private void handleInstagram(AccessibilityNodeInfo root, long now) {
         adjusterTick();
-        ubarOn = prefs.getBoolean("ubar_on", true) && !igChat;
         inWhatsApp = false;
         inFacebook = false;
         phase = 0;
         dimMasks = false;
         if (!prefs.getBoolean("ig_enabled", true)) {
+            // caches désactivés : la barre suit quand même la discussion et le clavier
+            metrics();
+            igChat = editableAtBottom(root);
+            ubarOn = prefs.getBoolean("ubar_on", true) && !igChat && imeTop() < 0;
             showMasks(new HashMap<>(), 0);
+            schedule(200);
             return;
         }
         metrics();
-        if (now - igCheck > 250) {
+        if (now - igCheck > 150) {
             igCheck = now;
             igSugg = null;
             igChat = editableAtBottom(root);
@@ -2893,6 +2897,8 @@ public class MaskService extends AccessibilityService {
                 }
             }
         }
+        // la barre s'efface dans une discussion et dès que le clavier est ouvert
+        ubarOn = prefs.getBoolean("ubar_on", true) && !igChat && imeTop() < 0;
         // fluidité : le calcul complet (parcours de tout l'écran) est refait au plus toutes les 150 ms
         if (igLastWant != null && now - igCachesAt < 150) {
             showMasks(new HashMap<>(igLastWant), 0);
@@ -2922,10 +2928,14 @@ public class MaskService extends AccessibilityService {
 
     /** Une conversation ouverte : son champ de saisie est en bas de l'écran. */
     private boolean editableAtBottom(AccessibilityNodeInfo root) {
+        // Clavier ouvert : le champ de saisie remonte au-dessus de lui, il n'est plus
+        // en bas de l'écran. On compare donc au bas de la zone visible, pas au bas de l'écran.
+        int ime = imeTop();
+        int floor = ime > 0 ? ime : H;
         List<Item> items = new ArrayList<>();
         collect(root, 0, items, 900);
         for (Item it : items) {
-            if (it.visible && it.node.isEditable() && it.r.centerY() > H * 0.7) return true;
+            if (it.visible && it.node.isEditable() && it.r.centerY() > floor - dp(120)) return true;
         }
         return false;
     }
