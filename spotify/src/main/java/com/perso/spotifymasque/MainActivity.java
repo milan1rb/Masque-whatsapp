@@ -44,19 +44,21 @@ public class MainActivity extends Activity {
         button("Ouvrir les réglages d'accessibilité",
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
+        title("Deux icônes à poser sur l'écran d'accueil");
+        help("Ces deux icônes n'ont besoin de rien d'autre : elles ouvrent Spotify au bon endroit. "
+                + "Cherche « Podcasts Spotify » et « Playlists Spotify » dans la liste des applications.");
+        button("Essayer l'icône Podcasts",
+                () -> startActivity(new Intent(this, PodcastActivity.class)));
+        button("Essayer l'icône Playlists",
+                () -> startActivity(new Intent(this, PlaylistActivity.class)));
+
         title("Spotify normal");
-        help("Quand tu ouvres Spotify par son icône habituelle, l'application va dans "
-                + "la bibliothèque et choisit le filtre « Playlists ».");
+        help("Pour que l'icône habituelle de Spotify aille aussi aux playlists, le service "
+                + "d'accessibilité doit être actif : regarde la ligne tout en haut de cet écran. "
+                + "Sans lui, utilise l'icône « Playlists Spotify » ci-dessus.");
         check("playlist_on", "Aller aux playlists à l'ouverture de Spotify", true);
         number("pause", 60, 5, 600,
                 "Ne rien faire si Spotify a été quitté depuis moins de (secondes)");
-
-        title("Podcasts");
-        help("L'icône « Podcasts Spotify », dans la liste des applications, ouvre Spotify "
-                + "directement sur le filtre « Podcasts » de la bibliothèque. "
-                + "Tu peux la poser sur ton écran d'accueil.");
-        button("Essayer maintenant",
-                () -> startActivity(new Intent(this, PodcastActivity.class)));
 
         title("Trouver le bon lien");
         help("Les liens web sont déjà réglés et devraient suffire. "
