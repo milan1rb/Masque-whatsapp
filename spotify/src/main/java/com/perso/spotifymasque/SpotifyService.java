@@ -131,6 +131,16 @@ public class SpotifyService extends AccessibilityService {
             if (!uri.trim().isEmpty()) {
                 ok = Links.open(this, uri);
                 log(ok ? "Lien envoyé : " + uri : "Lien refusé : " + uri);
+                if (ok) {
+                    if (prefs.getBoolean("toast", true)) {
+                        android.widget.Toast.makeText(this,
+                                podcast ? "Podcasts" : "Playlists",
+                                android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                    // Spotify ignore parfois le lien pendant son ouverture : on insiste une fois
+                    final String again = uri;
+                    handler.postDelayed(() -> Links.open(this, again), 1300);
+                }
             }
             final boolean sent = ok;
             // 2. les appuis sur l'écran : en secours si le lien n'est pas parti,

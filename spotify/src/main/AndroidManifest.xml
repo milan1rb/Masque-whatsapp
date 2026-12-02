@@ -22,18 +22,20 @@
         <activity
             android:name=".PodcastActivity"
             android:label="@string/podcast_name"
-            android:icon="@drawable/ic_podcast"
             android:taskAffinity="com.perso.spotifymasque.podcast"
             android:launchMode="singleInstance"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay"
+            android:exported="false" />
+
+        <receiver
+            android:name=".PodcastSignal"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="com.perso.spotifymasque.PODCAST" />
             </intent-filter>
-        </activity>
+        </receiver>
 
         <activity
             android:name=".PlaylistActivity"

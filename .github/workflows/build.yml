@@ -38,6 +38,7 @@ jobs:
           cp build/outputs/apk/debug/*.apk WaMasque.apk
           cp kiwi/build/outputs/apk/debug/*.apk KiwiMasque.apk
           cp spotify/build/outputs/apk/debug/*.apk SpotifyMasque.apk
+          cp podcast/build/outputs/apk/debug/*.apk PodcastsSpotify.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apks
@@ -45,6 +46,7 @@ jobs:
             WaMasque.apk
             KiwiMasque.apk
             SpotifyMasque.apk
+            PodcastsSpotify.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -53,4 +55,5 @@ jobs:
             WaMasque.apk
             KiwiMasque.apk
             SpotifyMasque.apk
+            PodcastsSpotify.apk
           make_latest: true

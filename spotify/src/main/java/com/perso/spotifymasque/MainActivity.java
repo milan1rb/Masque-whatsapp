@@ -45,10 +45,10 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         title("Podcasts Spotify");
-        help("L'icône verte « Podcasts Spotify », dans la liste des applications, ouvre Spotify "
-                + "sur tes podcasts. Elle n'a besoin de rien d'autre. "
-                + "Tu peux la poser sur ton écran d'accueil.");
-        button("Essayer l'icône Podcasts",
+        help("Les podcasts sont une application séparée, « Podcasts Spotify », avec son icône verte. "
+                + "Installe PodcastsSpotify.apk et pose-la sur ton écran d'accueil. "
+                + "Elle marche toute seule, sans service.");
+        button("Essayer l'ouverture des podcasts",
                 () -> startActivity(new Intent(this, PodcastActivity.class)));
 
         title("Spotify normal");
@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
         });
 
         title("Réglages communs");
+        check("toast", "Afficher « Playlists » ou « Podcasts » quand le service agit", true);
         check("macro", "Terminer par des appuis sur l'écran (seulement si le lien ne suffit pas)", false);
         number("delay", 900, 200, 4000,
                 "Attente avant d'agir, après l'ouverture de Spotify (millisecondes)");
