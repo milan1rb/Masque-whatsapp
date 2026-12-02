@@ -85,8 +85,22 @@ public class SpotifyService extends AccessibilityService {
     /** cible : « podcast » ou « playlist ». */
     private void go(String target) {
         busy = true;
-        log("Ouverture : " + ("podcast".equals(target) ? "podcasts" : "playlists"));
-        handler.postDelayed(() -> openLibrary(target), prefs.getInt("delay", 900));
+        boolean podcast = "podcast".equals(target);
+        log("Ouverture : " + (podcast ? "podcasts" : "playlists"));
+        handler.postDelayed(() -> {
+            // 1. le lien direct, s'il y en a un
+            String uri = prefs.getString(podcast ? "uri_podcast" : "uri_playlist",
+                    podcast ? Links.DEFAULT_PODCAST : Links.DEFAULT_PLAYLIST);
+            boolean ok = false;
+            if (!uri.trim().isEmpty()) {
+                ok = Links.open(this, uri);
+                log(ok ? "Lien envoyé : " + uri : "Lien refusé : " + uri);
+            }
+            final boolean sent = ok;
+            // 2. la méthode par appuis, pour finir le travail ou si le lien n'a rien donné
+            if (!prefs.getBoolean("macro", true)) { busy = false; return; }
+            handler.postDelayed(() -> openLibrary(target), sent ? 900 : 100);
+        }, prefs.getInt("delay", 900));
     }
 
     /** Étape 1 : l'onglet « Bibliothèque », en bas de l'écran. */

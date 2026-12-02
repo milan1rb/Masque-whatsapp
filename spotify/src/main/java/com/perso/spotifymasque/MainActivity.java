@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private TextView status;
     private TextView journal;
+    private TextView chosen;
     private LinearLayout root;
 
     @Override
@@ -57,7 +58,32 @@ public class MainActivity extends Activity {
         button("Essayer maintenant",
                 () -> startActivity(new Intent(this, PodcastActivity.class)));
 
+        title("Trouver le bon lien");
+        help("Spotify a des liens directs, mais leur nom change selon les versions. "
+                + "Touche un lien ci-dessous : Spotify s'ouvre. Reviens ici et regarde où il a atterri. "
+                + "Quand un lien tombe au bon endroit, garde-le avec les deux boutons du bas.");
+        chosen = new TextView(this);
+        chosen.setTextSize(13);
+        chosen.setPadding(0, dp(4), 0, dp(6));
+        root.addView(chosen);
+        for (String[] c : Links.CANDIDATES) {
+            final String uri = c[0];
+            button(c[1] + "  —  " + uri, () -> {
+                prefs.edit().putString("last_try", uri).apply();
+                if (!Links.open(this, uri)) toast("Spotify a refusé ce lien");
+                refresh();
+            });
+        }
+        button("➜ Garder le dernier lien essayé pour les PODCASTS", () -> keep("uri_podcast"));
+        button("➜ Garder le dernier lien essayé pour les PLAYLISTS", () -> keep("uri_playlist"));
+        button("Revenir aux liens d'origine", () -> {
+            prefs.edit().putString("uri_podcast", Links.DEFAULT_PODCAST)
+                    .putString("uri_playlist", Links.DEFAULT_PLAYLIST).apply();
+            refresh();
+        });
+
         title("Réglages communs");
+        check("macro", "Finir le travail par des appuis sur l'écran, si le lien ne suffit pas", true);
         number("delay", 900, 200, 4000,
                 "Attente avant d'agir, après l'ouverture de Spotify (millisecondes)");
 
@@ -83,6 +109,23 @@ public class MainActivity extends Activity {
                 : "❌ Service inactif : active « Spotify Masque » dans l'accessibilité");
         status.setTextColor(on ? 0xFF4CAF50 : 0xFFE53935);
         if (journal != null) journal.setText(SpotifyService.lastLog);
+        if (chosen != null) {
+            chosen.setText("Dernier essai : " + prefs.getString("last_try", "aucun")
+                    + "\nPodcasts : " + prefs.getString("uri_podcast", Links.DEFAULT_PODCAST)
+                    + "\nPlaylists : " + prefs.getString("uri_playlist", Links.DEFAULT_PLAYLIST));
+        }
+    }
+
+    private void keep(String key) {
+        String uri = prefs.getString("last_try", "");
+        if (uri.isEmpty()) { toast("Essaie d'abord un lien"); return; }
+        prefs.edit().putString(key, uri).apply();
+        toast("Gardé : " + uri);
+        refresh();
+    }
+
+    private void toast(String s) {
+        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     // ---------- Petits outils d'interface ----------
