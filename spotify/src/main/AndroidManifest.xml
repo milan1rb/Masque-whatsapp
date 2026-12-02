@@ -22,7 +22,10 @@
         <activity
             android:name=".PodcastActivity"
             android:label="@string/podcast_name"
+            android:taskAffinity="com.perso.spotifymasque.podcast"
+            android:launchMode="singleInstance"
             android:excludeFromRecents="true"
+            android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay"
             android:exported="true">
             <intent-filter>
