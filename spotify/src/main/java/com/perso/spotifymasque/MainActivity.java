@@ -57,8 +57,8 @@ public class MainActivity extends Activity {
         button("Essayer l'ouverture des playlists",
                 () -> startActivity(new Intent(this, PlaylistActivity.class)));
         check("playlist_on", "Aller aux playlists à l'ouverture de Spotify", true);
-        number("pause", 10, 0, 600,
-                "Ne rien faire si Spotify a été quitté depuis moins de (secondes)");
+        number("pause", 0, 0, 600,
+                "Ne rien faire si Spotify a été quitté depuis moins de (secondes) — 0 = toujours agir");
 
         title("Trouver le bon lien");
         help("Les liens web sont déjà réglés et devraient suffire. "

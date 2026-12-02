@@ -55,38 +55,45 @@ public class SpotifyService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (prefs == null) return;
-        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        int type = e.getEventType();
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return;
         String pkg = String.valueOf(e.getPackageName());
         if (pkg.isEmpty() || "null".equals(pkg)) return;
         if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui")) return;
 
         if (!SPOTIFY.equals(pkg)) {
             // une autre application passe devant : on note le départ de Spotify
-            if (inSpotify && !spotifyOnTop()) {
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && inSpotify && !spotifyOnTop()) {
                 inSpotify = false;
                 leftAt = SystemClock.uptimeMillis();
             }
             return;
         }
 
-        if (busy || inSpotify) return;       // déjà dans Spotify : navigation interne, on ne touche à rien
-        inSpotify = true;
-        long away = leftAt == 0 ? Long.MAX_VALUE : SystemClock.uptimeMillis() - leftAt;
-
-        // L'icône « Podcasts Spotify » vient-elle d'être touchée ?
+        // Une demande venant de l'icône « Podcasts Spotify » : elle passe avant tout,
+        // et elle est consommée tout de suite pour ne pas gêner l'ouverture suivante.
         long asked = prefs.getLong("podcast_at", 0);
-        if (asked > 0 && System.currentTimeMillis() - asked < 20000) {
+        if (asked > 0) {
+            boolean fresh = System.currentTimeMillis() - asked < 15000;
             boolean already = prefs.getBoolean("podcast_sent", false);
             prefs.edit().remove("podcast_at").apply();
-            if (already && !prefs.getBoolean("macro", false)) {
-                log("Podcasts : lien déjà envoyé par l'icône");
+            inSpotify = true;
+            if (fresh) {
+                if (already && !prefs.getBoolean("macro", false)) {
+                    log("Podcasts : lien déjà envoyé par l'icône");
+                } else {
+                    go("podcast");
+                }
                 return;
             }
-            go("podcast");
-            return;
         }
+
+        if (busy || inSpotify) return;   // déjà dans Spotify : navigation interne, on ne touche à rien
+        inSpotify = true;
+        long away = leftAt == 0 ? Long.MAX_VALUE : SystemClock.uptimeMillis() - leftAt;
         if (!prefs.getBoolean("playlist_on", true)) { log("Spotify ouvert, playlists désactivées"); return; }
-        long pause = prefs.getInt("pause", 10) * 1000L;
+        long pause = prefs.getInt("pause", 0) * 1000L;
         if (away < pause) {
             log("Spotify revient après " + (away / 1000) + " s : on ne touche à rien");
             return;
