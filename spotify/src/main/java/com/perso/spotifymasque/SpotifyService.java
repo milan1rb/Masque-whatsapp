@@ -26,7 +26,7 @@ public class SpotifyService extends AccessibilityService {
     static final String SPOTIFY = "com.spotify.music";
     static final String PREFS = "spotify";
     static volatile boolean running = false;
-    static volatile String lastLog = "Rien pour l'instant";
+    private static final java.util.ArrayDeque<String> JOURNAL = new java.util.ArrayDeque<>();
 
     /** Libellés de l'onglet « Bibliothèque », selon la langue et la version. */
     private static final String[] LIBRARY = {
@@ -35,8 +35,9 @@ public class SpotifyService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private int screenW, screenH;
-    private long lastSeen = 0;        // dernier passage de Spotify au premier plan
-    private boolean busy = false;     // une navigation est en cours
+    private boolean inSpotify = false;   // Spotify est au premier plan
+    private long leftAt = 0;             // moment où on a quitté Spotify
+    private boolean busy = false;        // une navigation est en cours
 
     @Override
     protected void onServiceConnected() {
@@ -53,12 +54,24 @@ public class SpotifyService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (prefs == null || !SPOTIFY.equals(String.valueOf(e.getPackageName()))) return;
-        long now = SystemClock.uptimeMillis();
-        long idle = now - lastSeen;
-        lastSeen = now;
-        if (busy) return;
+        if (prefs == null) return;
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        String pkg = String.valueOf(e.getPackageName());
+        if (pkg.isEmpty() || "null".equals(pkg)) return;
+        if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui")) return;
+
+        if (!SPOTIFY.equals(pkg)) {
+            // une autre application passe devant : on note le départ de Spotify
+            if (inSpotify && !spotifyOnTop()) {
+                inSpotify = false;
+                leftAt = SystemClock.uptimeMillis();
+            }
+            return;
+        }
+
+        if (busy || inSpotify) return;       // déjà dans Spotify : navigation interne, on ne touche à rien
+        inSpotify = true;
+        long away = leftAt == 0 ? Long.MAX_VALUE : SystemClock.uptimeMillis() - leftAt;
 
         // L'icône « Podcasts Spotify » vient-elle d'être touchée ?
         long asked = prefs.getLong("podcast_at", 0);
@@ -72,9 +85,20 @@ public class SpotifyService extends AccessibilityService {
             go("podcast");
             return;
         }
-        if (!prefs.getBoolean("playlist_on", true)) return;
-        // Spotify revient au premier plan après une vraie absence : on va aux playlists
-        if (idle > prefs.getInt("pause", 60) * 1000L) go("playlist");
+        if (!prefs.getBoolean("playlist_on", true)) { log("Spotify ouvert, playlists désactivées"); return; }
+        long pause = prefs.getInt("pause", 10) * 1000L;
+        if (away < pause) {
+            log("Spotify revient après " + (away / 1000) + " s : on ne touche à rien");
+            return;
+        }
+        log("Spotify ouvert" + (away == Long.MAX_VALUE ? "" : " après " + (away / 1000) + " s"));
+        go("playlist");
+    }
+
+    /** Spotify est-il encore l'application affichée ? (le clavier et les bulles ne comptent pas) */
+    private boolean spotifyOnTop() {
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        return r != null && SPOTIFY.equals(String.valueOf(r.getPackageName()));
     }
 
     @Override
@@ -232,7 +256,19 @@ public class SpotifyService extends AccessibilityService {
     }
 
     static void log(String s) {
-        lastLog = new java.text.SimpleDateFormat("HH:mm:ss", Locale.FRANCE)
-                .format(new java.util.Date()) + "  " + s;
+        synchronized (JOURNAL) {
+            JOURNAL.addLast(new java.text.SimpleDateFormat("HH:mm:ss", Locale.FRANCE)
+                    .format(new java.util.Date()) + "  " + s);
+            while (JOURNAL.size() > 12) JOURNAL.removeFirst();
+        }
+    }
+
+    static String journal() {
+        synchronized (JOURNAL) {
+            if (JOURNAL.isEmpty()) return "Rien pour l'instant";
+            StringBuilder b = new StringBuilder();
+            for (String s : JOURNAL) b.append(s).append('\n');
+            return b.toString().trim();
+        }
     }
 }

@@ -22,6 +22,7 @@
         <activity
             android:name=".PodcastActivity"
             android:label="@string/podcast_name"
+            android:icon="@drawable/ic_podcast"
             android:taskAffinity="com.perso.spotifymasque.podcast"
             android:launchMode="singleInstance"
             android:excludeFromRecents="true"
@@ -42,12 +43,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false" />
 
         <service
             android:name=".SpotifyService"

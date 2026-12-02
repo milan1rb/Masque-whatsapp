@@ -44,20 +44,20 @@ public class MainActivity extends Activity {
         button("Ouvrir les réglages d'accessibilité",
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
-        title("Deux icônes à poser sur l'écran d'accueil");
-        help("Ces deux icônes n'ont besoin de rien d'autre : elles ouvrent Spotify au bon endroit. "
-                + "Cherche « Podcasts Spotify » et « Playlists Spotify » dans la liste des applications.");
+        title("Podcasts Spotify");
+        help("L'icône verte « Podcasts Spotify », dans la liste des applications, ouvre Spotify "
+                + "sur tes podcasts. Elle n'a besoin de rien d'autre. "
+                + "Tu peux la poser sur ton écran d'accueil.");
         button("Essayer l'icône Podcasts",
                 () -> startActivity(new Intent(this, PodcastActivity.class)));
-        button("Essayer l'icône Playlists",
-                () -> startActivity(new Intent(this, PlaylistActivity.class)));
 
         title("Spotify normal");
-        help("Pour que l'icône habituelle de Spotify aille aussi aux playlists, le service "
-                + "d'accessibilité doit être actif : regarde la ligne tout en haut de cet écran. "
-                + "Sans lui, utilise l'icône « Playlists Spotify » ci-dessus.");
+        help("Quand tu ouvres Spotify par son icône habituelle, l'application va aux playlists. "
+                + "Cela demande le service d'accessibilité : la ligne tout en haut doit dire « actif ».");
+        button("Essayer l'ouverture des playlists",
+                () -> startActivity(new Intent(this, PlaylistActivity.class)));
         check("playlist_on", "Aller aux playlists à l'ouverture de Spotify", true);
-        number("pause", 60, 5, 600,
+        number("pause", 10, 0, 600,
                 "Ne rien faire si Spotify a été quitté depuis moins de (secondes)");
 
         title("Trouver le bon lien");
@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         status.setText(on ? "✅ Service actif"
                 : "❌ Service inactif : active « Spotify Masque » dans l'accessibilité");
         status.setTextColor(on ? 0xFF4CAF50 : 0xFFE53935);
-        if (journal != null) journal.setText(SpotifyService.lastLog);
+        if (journal != null) journal.setText(SpotifyService.journal());
         if (chosen != null) {
             chosen.setText("Dernier essai : " + prefs.getString("last_try", "aucun")
                     + "\nPodcasts : " + prefs.getString("uri_podcast", Links.DEFAULT_PODCAST)
