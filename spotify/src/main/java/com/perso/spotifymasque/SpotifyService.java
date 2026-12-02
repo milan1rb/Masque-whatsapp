@@ -63,7 +63,12 @@ public class SpotifyService extends AccessibilityService {
         // L'icône « Podcasts Spotify » vient-elle d'être touchée ?
         long asked = prefs.getLong("podcast_at", 0);
         if (asked > 0 && System.currentTimeMillis() - asked < 20000) {
+            boolean already = prefs.getBoolean("podcast_sent", false);
             prefs.edit().remove("podcast_at").apply();
+            if (already && !prefs.getBoolean("macro", false)) {
+                log("Podcasts : lien déjà envoyé par l'icône");
+                return;
+            }
             go("podcast");
             return;
         }
@@ -97,8 +102,9 @@ public class SpotifyService extends AccessibilityService {
                 log(ok ? "Lien envoyé : " + uri : "Lien refusé : " + uri);
             }
             final boolean sent = ok;
-            // 2. la méthode par appuis, pour finir le travail ou si le lien n'a rien donné
-            if (!prefs.getBoolean("macro", true)) { busy = false; return; }
+            // 2. les appuis sur l'écran : en secours si le lien n'est pas parti,
+            //    ou si la case du réglage le demande
+            if (sent && !prefs.getBoolean("macro", false)) { busy = false; return; }
             handler.postDelayed(() -> openLibrary(target), sent ? 900 : 100);
         }, prefs.getInt("delay", 900));
     }

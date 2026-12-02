@@ -11,10 +11,13 @@ public class PodcastActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         SharedPreferences prefs = getSharedPreferences(SpotifyService.PREFS, MODE_PRIVATE);
-        // le service prend le relais si le lien ne suffit pas
-        prefs.edit().putLong("podcast_at", System.currentTimeMillis()).apply();
         String uri = prefs.getString("uri_podcast", Links.DEFAULT_PODCAST);
-        if (!Links.open(this, uri)) Links.launch(this);
+        boolean sent = Links.open(this, uri);
+        // le service le sait : il ne doit pas envoyer les playlists par-dessus,
+        // et il prend le relais si le lien n'est pas parti
+        prefs.edit().putLong("podcast_at", System.currentTimeMillis())
+                .putBoolean("podcast_sent", sent).apply();
+        if (!sent) Links.launch(this);
         finish();
     }
 }

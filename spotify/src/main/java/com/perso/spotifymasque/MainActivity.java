@@ -59,9 +59,9 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(this, PodcastActivity.class)));
 
         title("Trouver le bon lien");
-        help("Spotify a des liens directs, mais leur nom change selon les versions. "
-                + "Touche un lien ci-dessous : Spotify s'ouvre. Reviens ici et regarde où il a atterri. "
-                + "Quand un lien tombe au bon endroit, garde-le avec les deux boutons du bas.");
+        help("Les liens web sont déjà réglés et devraient suffire. "
+                + "Si un jour Spotify change, touche un autre lien ci-dessous, regarde où il atterrit, "
+                + "reviens ici et garde-le avec les boutons du bas.");
         chosen = new TextView(this);
         chosen.setTextSize(13);
         chosen.setPadding(0, dp(4), 0, dp(6));
@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
         });
 
         title("Réglages communs");
-        check("macro", "Finir le travail par des appuis sur l'écran, si le lien ne suffit pas", true);
+        check("macro", "Terminer par des appuis sur l'écran (seulement si le lien ne suffit pas)", false);
         number("delay", 900, 200, 4000,
                 "Attente avant d'agir, après l'ouverture de Spotify (millisecondes)");
 

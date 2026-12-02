@@ -8,8 +8,8 @@ import android.widget.Toast;
 /** Les liens directs de Spotify, et comment les ouvrir. */
 public class Links {
 
-    public static final String DEFAULT_PODCAST = "spotify:collection:podcasts";
-    public static final String DEFAULT_PLAYLIST = "spotify:collection:playlists";
+    public static final String DEFAULT_PODCAST = "https://open.spotify.com/collection/podcasts";
+    public static final String DEFAULT_PLAYLIST = "https://open.spotify.com/collection/playlists";
 
     /** Liens à essayer : le bon dépend de la version de Spotify. */
     public static final String[][] CANDIDATES = {
