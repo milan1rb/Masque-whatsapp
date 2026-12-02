@@ -124,30 +124,43 @@ public class SpotifyService extends AccessibilityService {
         boolean podcast = "podcast".equals(target);
         log("Ouverture : " + (podcast ? "podcasts" : "playlists"));
         handler.postDelayed(() -> {
-            // 1. le lien direct, s'il y en a un
             String uri = prefs.getString(podcast ? "uri_podcast" : "uri_playlist",
                     podcast ? Links.DEFAULT_PODCAST : Links.DEFAULT_PLAYLIST);
-            boolean ok = false;
-            if (!uri.trim().isEmpty()) {
-                ok = Links.open(this, uri);
-                log(ok ? "Lien envoyé : " + uri : "Lien refusé : " + uri);
-                if (ok) {
-                    if (prefs.getBoolean("toast", true)) {
-                        android.widget.Toast.makeText(this,
-                                podcast ? "Podcasts" : "Playlists",
-                                android.widget.Toast.LENGTH_SHORT).show();
-                    }
-                    // Spotify ignore parfois le lien pendant son ouverture : on insiste une fois
-                    final String again = uri;
-                    handler.postDelayed(() -> Links.open(this, again), 1300);
-                }
+            boolean ok = !uri.trim().isEmpty() && Links.open(this, uri);
+            log(ok ? "Lien envoyé" : "Lien non envoyé : " + uri);
+            if (ok && prefs.getBoolean("toast", false)) {
+                android.widget.Toast.makeText(this, podcast ? "Podcasts" : "Playlists",
+                        android.widget.Toast.LENGTH_SHORT).show();
             }
-            final boolean sent = ok;
-            // 2. les appuis sur l'écran : en secours si le lien n'est pas parti,
-            //    ou si la case du réglage le demande
-            if (sent && !prefs.getBoolean("macro", false)) { busy = false; return; }
-            handler.postDelayed(() -> openLibrary(target), sent ? 900 : 100);
-        }, prefs.getInt("delay", 900));
+            if (ok) {
+                // On ne renvoie le lien que si Spotify ne l'a pas suivi : sinon l'écran
+                // se rechargeait une deuxième fois pour rien.
+                final String again = uri;
+                handler.postDelayed(() -> {
+                    if (!landed(target)) {
+                        Links.open(this, again);
+                        log("Spotify n'a pas suivi : lien renvoyé");
+                    }
+                    if (prefs.getBoolean("macro", false)) openLibrary(target);
+                    else busy = false;
+                }, prefs.getInt("check", 1200));
+                return;
+            }
+            handler.postDelayed(() -> openLibrary(target), 100);
+        }, prefs.getInt("delay", 250));
+    }
+
+    /** Spotify est-il arrivé au bon endroit ? (le filtre est affiché en haut) */
+    private boolean landed(String target) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return false;
+        if (!SPOTIFY.equals(String.valueOf(root.getPackageName()))) return true;   // plus dans Spotify
+        String want = "podcast".equals(target) ? "podcast" : "playlist";
+        for (Node n : nodes(root)) {
+            if (n.r.centerY() > screenH * 0.30f) continue;
+            if (n.label.length() < 25 && n.label.startsWith(want)) return true;
+        }
+        return false;
     }
 
     /** Étape 1 : l'onglet « Bibliothèque », en bas de l'écran. */

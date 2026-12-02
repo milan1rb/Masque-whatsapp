@@ -85,10 +85,12 @@ public class MainActivity extends Activity {
         });
 
         title("Réglages communs");
-        check("toast", "Afficher « Playlists » ou « Podcasts » quand le service agit", true);
+        check("toast", "Afficher « Playlists » ou « Podcasts » quand le service agit", false);
         check("macro", "Terminer par des appuis sur l'écran (seulement si le lien ne suffit pas)", false);
-        number("delay", 900, 200, 4000,
+        number("delay", 250, 0, 4000,
                 "Attente avant d'agir, après l'ouverture de Spotify (millisecondes)");
+        number("check", 1200, 400, 5000,
+                "Vérification : si Spotify n'a pas suivi au bout de (millisecondes), renvoyer le lien");
 
         title("Diagnostic");
         help("Dernière action du service. À regarder si rien ne se passe.");
