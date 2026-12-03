@@ -1678,7 +1678,7 @@ public class MaskService extends AccessibilityService {
 
     private Rect ubarRect() {
         Rect b = barGeom();
-        int h = dp(prefs.getInt("ubar_h", 78));
+        int h = dp(prefs.getInt("ubar_h", 72));
         if (ubarActive < 3) return new Rect(0, b.bottom - h, W, b.bottom);
         // Messages, Gmail et Téléphone : la barre descend jusqu'au bas de l'écran
         return new Rect(0, b.bottom - h, W, H);
@@ -2014,7 +2014,7 @@ public class MaskService extends AccessibilityService {
         int st = 0;
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         if (id > 0) st = getResources().getDimensionPixelSize(id);
-        return new Rect(0, st, dp(168), st + dp(prefs.getInt("phone_top_h", 56)));   // hauteur réglable
+        return new Rect(0, st, dp(168), st + dp(prefs.getInt("phone_top_h", 66)));   // hauteur réglable
     }
 
     private void drawPhoneTop(Canvas c, Rect g) {
@@ -2441,9 +2441,9 @@ public class MaskService extends AccessibilityService {
         int pillColor = 0xFF3A3B3C;    // pastille de l'onglet actif
         Paint line = new Paint();
         line.setColor(0xFF3A3B3C);
-        int sep = g.top + dp(prefs.getInt("ubar_sep", 6));   // trait de séparation, réglable
+        int sep = g.top + dp(prefs.getInt("ubar_sep", 0));   // trait de séparation, réglable
         c.drawRect(g.left, sep, g.right, sep + Math.max(1, dp(1) / 2), line);
-        Rect area = new Rect(g.left, g.top, g.right, g.top + dp(prefs.getInt("ubar_h", 78)));
+        Rect area = new Rect(g.left, g.top, g.right, g.top + dp(prefs.getInt("ubar_h", 72)));
         float w = area.width() / 5f;
         for (int i = 1; i <= 5; i++) {
             Rect cell = new Rect((int) (area.left + (i - 1) * w), area.top, (int) (area.left + i * w), area.bottom);

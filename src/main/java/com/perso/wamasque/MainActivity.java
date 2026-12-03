@@ -86,9 +86,9 @@ public class MainActivity extends Activity {
                 + "La barre s'affiche en bas de ces cinq applications. "
                 + "Elle disparaît dès que le clavier s'ouvre, et dans une discussion.");
         check("ubar_on", "Afficher la barre", true);
-        number("ubar_h", 78, 30, 120, "Hauteur de la barre (dp)");
+        number("ubar_h", 72, 30, 120, "Hauteur de la barre (dp)");
         number("ubar_icon", 26, 12, 44, "Taille des icônes (dp)");
-        number("ubar_sep", 6, 0, 40, "Position du trait de séparation (dp depuis le haut de la barre)");
+        number("ubar_sep", 0, 0, 40, "Position du trait de séparation (dp depuis le haut de la barre)");
         hex("ubar_col_wa", "#080E15", "Fond sur WhatsApp");
         hex("ubar_col_ig", "#000000", "Fond sur Instagram");
         hex("ubar_col_sms", "#10131A", "Fond sur Messages");
@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
                 + "En bas, la barre commune ouvre Récents quand la case ci-dessous est cochée.");
         check("phone_top", "Boutons du haut (Clavier, Récents, Contacts)", true);
         number("phone_icon", 30, 8, 44, "Taille des icônes du haut (dp)");
-        number("phone_top_h", 56, 24, 140, "Hauteur du cache noir sous les boutons du haut (dp)");
+        number("phone_top_h", 66, 24, 140, "Hauteur du cache noir sous les boutons du haut (dp)");
         hex("phone_col", "#000000", "Fond des boutons du haut");
         check("phone_bar_recent", "Bouton Téléphone de la barre du bas : ouvre Récents", true);
         help("Le trait et la hauteur de la barre se règlent dans la page Barre.");
