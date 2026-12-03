@@ -11,17 +11,9 @@ public class OpenActivity extends Activity {
 
     private static final String SPOTIFY = "com.spotify.music";
     private static final String LINK = "https://open.spotify.com/collection/podcasts";
-    private static final String MASQUE = "com.perso.spotifymasque";
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        // Prévenir Spotify Masque, s'il est installé, pour qu'il n'envoie pas
-        // les playlists par-dessus les podcasts.
-        try {
-            sendBroadcast(new Intent("com.perso.spotifymasque.PODCAST").setPackage(MASQUE));
-        } catch (Exception ignored) { }
 
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(LINK));
         i.setPackage(SPOTIFY);

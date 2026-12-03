@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Spotify Masque</string>
-    <string name="podcast_name">Podcasts Spotify</string>
-    <string name="playlist_name">Playlists Spotify</string>
-    <string name="service_desc">Ouvre Spotify directement sur les playlists, ou sur les podcasts.</string>
-</resources>

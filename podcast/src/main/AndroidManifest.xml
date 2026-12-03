@@ -3,7 +3,6 @@
 
     <queries>
         <package android:name="com.spotify.music" />
-        <package android:name="com.perso.spotifymasque" />
     </queries>
 
     <application
