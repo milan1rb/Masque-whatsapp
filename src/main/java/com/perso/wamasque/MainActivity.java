@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         hex("ubar_col_wa", "#080E15", "Fond sur WhatsApp");
         hex("ubar_col_ig", "#000000", "Fond sur Instagram");
         hex("ubar_col_sms", "#10131A", "Fond sur Messages");
-        hex("ubar_col_gmail", "#1B1B1B", "Fond sur Gmail");
+        hex("ubar_col_gmail", "#1C1F26", "Fond sur Gmail");
         hex("ubar_col_phone", "#000000", "Fond sur Téléphone");
         button("Personnaliser la barre dans WhatsApp", v -> openApp("com.whatsapp", "adjust"));
 

@@ -1652,7 +1652,7 @@ public class MaskService extends AccessibilityService {
             case 1: return hexPref("ubar_col_wa", "#080E15");    // WhatsApp
             case 2: return hexPref("ubar_col_ig", "#000000");    // Instagram
             case 3: return hexPref("ubar_col_sms", "#10131A");    // Messages
-            case 4: return hexPref("ubar_col_gmail", "#1B1B1B");  // Gmail
+            case 4: return hexPref("ubar_col_gmail", "#1C1F26");  // Gmail
             default: return hexPref("ubar_col_phone", "#000000"); // Téléphone
         }
     }
