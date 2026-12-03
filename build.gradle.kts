@@ -10,8 +10,8 @@ android {
         applicationId = "com.perso.wamasque"
         minSdk = 26
         targetSdk = 34
-        versionCode = 72
-        versionName = "10.13"
+        versionCode = 73
+        versionName = "10.14"
     }
 
     compileOptions {

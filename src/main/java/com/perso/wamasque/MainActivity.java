@@ -82,16 +82,17 @@ public class MainActivity extends Activity {
         // ---------- Page Barre ----------
         cur = pageBar;
         title("Barre du bas");
-        help("Une seule barre, en bas de WhatsApp, d'Instagram, de Messages et de Téléphone : "
-                + "Discussions WhatsApp, Messages Instagram, Messages, Téléphone. "
-                + "Elle disparaît dans une discussion WhatsApp ou Instagram, et dans une conversation Messages, "
-                + "ou quand le clavier est ouvert.");
+        help("Cinq boutons, de gauche à droite : WhatsApp, Instagram, Messages, Gmail, Téléphone. "
+                + "La barre s'affiche en bas de ces cinq applications. "
+                + "Elle disparaît dès que le clavier s'ouvre, et dans une discussion.");
         check("ubar_on", "Afficher la barre", true);
         number("ubar_h", 78, 30, 120, "Hauteur de la barre (dp)");
+        number("ubar_icon", 26, 12, 44, "Taille des icônes (dp)");
         number("ubar_sep", 6, 0, 40, "Position du trait de séparation (dp depuis le haut de la barre)");
         hex("ubar_col_wa", "#080E15", "Fond sur WhatsApp");
         hex("ubar_col_ig", "#000000", "Fond sur Instagram");
         hex("ubar_col_sms", "#10131A", "Fond sur Messages");
+        hex("ubar_col_gmail", "#1B1B1B", "Fond sur Gmail");
         hex("ubar_col_phone", "#000000", "Fond sur Téléphone");
         button("Personnaliser la barre dans WhatsApp", v -> openApp("com.whatsapp", "adjust"));
 

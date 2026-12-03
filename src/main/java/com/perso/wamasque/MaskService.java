@@ -357,12 +357,13 @@ public class MaskService extends AccessibilityService {
             return;
         }
         String pkg = String.valueOf(active.getPackageName());
-        ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3 : (isDialer(pkg) ? 4 : 0)));
+        ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3
+                : (isGmail(pkg) ? 4 : (isDialer(pkg) ? 5 : 0))));
         if (ubarActive == 0) ubarOn = false;
-        else if (ubarActive == 4) ubarOn = prefs.getBoolean("ubar_on", true);
-        else if (ubarActive == 3) {
-            // Messages : la barre disparaît dans une conversation (champ de saisie en bas)
-            ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active) && imeTop() < 0;
+        else if (ubarActive == 5) ubarOn = prefs.getBoolean("ubar_on", true);
+        else if (ubarActive == 3 || ubarActive == 4) {
+            // Messages et Gmail : la barre disparaît dès qu'on écrit
+            ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active);
         }
         if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
@@ -1597,6 +1598,13 @@ public class MaskService extends AccessibilityService {
         return s.equals("com.android.mms") || s.contains("messaging");
     }
 
+    /** Gmail. */
+    static boolean isGmail(CharSequence pkg) {
+        if (pkg == null) return false;
+        String s = pkg.toString().toLowerCase(Locale.ROOT);
+        return s.equals("com.google.android.gm") || s.startsWith("com.google.android.gm.");
+    }
+
     /** Application Téléphone (composeur) : Google, Samsung, ou AOSP. */
     static boolean isDialer(CharSequence pkg) {
         if (pkg == null) return false;
@@ -1643,7 +1651,8 @@ public class MaskService extends AccessibilityService {
         switch (ubarActive) {
             case 1: return hexPref("ubar_col_wa", "#080E15");    // WhatsApp
             case 2: return hexPref("ubar_col_ig", "#000000");    // Instagram
-            case 3: return hexPref("ubar_col_sms", "#10131A");   // Messages
+            case 3: return hexPref("ubar_col_sms", "#10131A");    // Messages
+            case 4: return hexPref("ubar_col_gmail", "#1B1B1B");  // Gmail
             default: return hexPref("ubar_col_phone", "#000000"); // Téléphone
         }
     }
@@ -1671,9 +1680,7 @@ public class MaskService extends AccessibilityService {
         Rect b = barGeom();
         int h = dp(prefs.getInt("ubar_h", 78));
         if (ubarActive < 3) return new Rect(0, b.bottom - h, W, b.bottom);
-        // Messages et Téléphone : la barre remonte au-dessus du clavier, sinon elle descend jusqu'en bas
-        int ime = imeTop();
-        if (ime > 0 && ime < b.bottom) return new Rect(0, ime - h, W, ime);
+        // Messages, Gmail et Téléphone : la barre descend jusqu'au bas de l'écran
         return new Rect(0, b.bottom - h, W, H);
     }
 
@@ -1691,11 +1698,12 @@ public class MaskService extends AccessibilityService {
         long now = SystemClock.uptimeMillis();
         if (now - ubarTapTime < 500) return;
         ubarTapTime = now;
-        int slot = Math.max(1, Math.min(4, (int) (fx / (W / 4f)) + 1));
+        int slot = Math.max(1, Math.min(5, (int) (fx / (W / 5f)) + 1));
         switch (slot) {
             case 1: ubarWhatsApp(); break;
             case 2: ubarInstagram(); break;
             case 3: ubarSms(); break;
+            case 4: ubarGmail(); break;
             default: ubarPhone(); break;
         }
     }
@@ -1751,8 +1759,20 @@ public class MaskService extends AccessibilityService {
         }
     }
 
+    private void ubarGmail() {
+        Intent i = getPackageManager().getLaunchIntentForPackage("com.google.android.gm");
+        if (i == null) { log("Barre : Gmail introuvable"); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            log("Barre : Gmail ouvert");
+        } catch (Exception e) {
+            log("Barre : Gmail n'a pas voulu s'ouvrir");
+        }
+    }
+
     private void ubarPhone() {
-        if (ubarActive == 4 && prefs.getBoolean("phone_bar_recent", true)) { dialerGo(1); return; }
+        if (ubarActive == 5 && prefs.getBoolean("phone_bar_recent", true)) { dialerGo(1); return; }
         if (prefs.getBoolean("phone_bar_recent", true)) {
             // ouverture directe du journal d'appels (onglet Récents) ; sinon on touche l'onglet
             try {
@@ -2207,6 +2227,214 @@ public class MaskService extends AccessibilityService {
     }
 
 
+    private Path phos_wa() {
+        Path p = new Path();
+        p.moveTo(187.58f, 144.84f);
+        p.lineTo(155.58f, 128.84f);
+        p.cubicTo(153.02f, 127.56f, 149.96f, 127.75f, 147.58f, 129.34f);
+        p.lineTo(132.89f, 139.14f);
+        p.cubicTo(126.15f, 135.43f, 120.60f, 129.88f, 116.89f, 123.14f);
+        p.lineTo(126.69f, 108.45f);
+        p.cubicTo(128.28f, 106.07f, 128.47f, 103.01f, 127.19f, 100.45f);
+        p.lineTo(111.19f, 68.45f);
+        p.cubicTo(109.84f, 65.72f, 107.05f, 63.99f, 104.00f, 64.00f);
+        p.cubicTo(81.91f, 64.00f, 64.00f, 81.91f, 64.00f, 104.00f);
+        p.cubicTo(64.06f, 152.58f, 103.42f, 191.94f, 152.00f, 192.00f);
+        p.cubicTo(174.09f, 192.00f, 192.00f, 174.09f, 192.00f, 152.00f);
+        p.cubicTo(192.00f, 148.97f, 190.29f, 146.20f, 187.58f, 144.84f);
+        p.close();
+        p.moveTo(152.00f, 176.00f);
+        p.cubicTo(112.25f, 175.96f, 80.04f, 143.75f, 80.00f, 104.00f);
+        p.cubicTo(80.00f, 92.56f, 88.07f, 82.71f, 99.29f, 80.46f);
+        p.lineTo(110.77f, 103.46f);
+        p.lineTo(101.00f, 118.00f);
+        p.cubicTo(99.52f, 120.22f, 99.24f, 123.04f, 100.27f, 125.51f);
+        p.cubicTo(105.99f, 139.11f, 116.82f, 149.94f, 130.42f, 155.66f);
+        p.cubicTo(132.90f, 156.73f, 135.75f, 156.48f, 138.00f, 155.00f);
+        p.lineTo(152.61f, 145.26f);
+        p.lineTo(175.61f, 156.74f);
+        p.cubicTo(173.35f, 167.97f, 163.46f, 176.04f, 152.00f, 176.00f);
+        p.close();
+        p.moveTo(128.00f, 24.00f);
+        p.cubicTo(91.48f, 23.99f, 57.63f, 43.14f, 38.82f, 74.45f);
+        p.cubicTo(20.02f, 105.76f, 19.01f, 144.64f, 36.18f, 176.88f);
+        p.lineTo(24.83f, 210.93f);
+        p.cubicTo(22.91f, 216.68f, 24.41f, 223.02f, 28.69f, 227.31f);
+        p.cubicTo(32.98f, 231.59f, 39.32f, 233.09f, 45.07f, 231.17f);
+        p.lineTo(79.12f, 219.82f);
+        p.cubicTo(117.33f, 240.14f, 164.12f, 234.68f, 196.63f, 206.11f);
+        p.cubicTo(229.13f, 177.53f, 240.54f, 131.82f, 225.28f, 91.33f);
+        p.cubicTo(210.02f, 50.83f, 171.27f, 24.02f, 128.00f, 24.00f);
+        p.close();
+        p.moveTo(128.00f, 216.00f);
+        p.cubicTo(112.53f, 216.01f, 97.33f, 211.94f, 83.94f, 204.19f);
+        p.cubicTo(81.96f, 203.04f, 79.58f, 202.80f, 77.40f, 203.52f);
+        p.lineTo(40.00f, 216.00f);
+        p.lineTo(52.47f, 178.60f);
+        p.cubicTo(53.20f, 176.43f, 52.96f, 174.04f, 51.81f, 172.06f);
+        p.cubicTo(31.87f, 137.58f, 37.57f, 94.00f, 65.72f, 65.81f);
+        p.cubicTo(93.87f, 37.63f, 137.44f, 31.87f, 171.95f, 51.77f);
+        p.cubicTo(206.46f, 71.67f, 223.29f, 112.27f, 212.99f, 150.75f);
+        p.cubicTo(202.70f, 189.23f, 167.83f, 215.99f, 128.00f, 216.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_ig() {
+        Path p = new Path();
+        p.moveTo(128.00f, 80.00f);
+        p.cubicTo(101.49f, 80.00f, 80.00f, 101.49f, 80.00f, 128.00f);
+        p.cubicTo(80.00f, 154.51f, 101.49f, 176.00f, 128.00f, 176.00f);
+        p.cubicTo(154.51f, 176.00f, 176.00f, 154.51f, 176.00f, 128.00f);
+        p.cubicTo(175.97f, 101.50f, 154.50f, 80.03f, 128.00f, 80.00f);
+        p.close();
+        p.moveTo(128.00f, 160.00f);
+        p.cubicTo(110.33f, 160.00f, 96.00f, 145.67f, 96.00f, 128.00f);
+        p.cubicTo(96.00f, 110.33f, 110.33f, 96.00f, 128.00f, 96.00f);
+        p.cubicTo(145.67f, 96.00f, 160.00f, 110.33f, 160.00f, 128.00f);
+        p.cubicTo(160.00f, 145.67f, 145.67f, 160.00f, 128.00f, 160.00f);
+        p.close();
+        p.moveTo(176.00f, 24.00f);
+        p.lineTo(80.00f, 24.00f);
+        p.cubicTo(49.09f, 24.03f, 24.03f, 49.09f, 24.00f, 80.00f);
+        p.lineTo(24.00f, 176.00f);
+        p.cubicTo(24.03f, 206.91f, 49.09f, 231.97f, 80.00f, 232.00f);
+        p.lineTo(176.00f, 232.00f);
+        p.cubicTo(206.91f, 231.97f, 231.97f, 206.91f, 232.00f, 176.00f);
+        p.lineTo(232.00f, 80.00f);
+        p.cubicTo(231.97f, 49.09f, 206.91f, 24.03f, 176.00f, 24.00f);
+        p.close();
+        p.moveTo(216.00f, 176.00f);
+        p.cubicTo(216.00f, 198.09f, 198.09f, 216.00f, 176.00f, 216.00f);
+        p.lineTo(80.00f, 216.00f);
+        p.cubicTo(57.91f, 216.00f, 40.00f, 198.09f, 40.00f, 176.00f);
+        p.lineTo(40.00f, 80.00f);
+        p.cubicTo(40.00f, 57.91f, 57.91f, 40.00f, 80.00f, 40.00f);
+        p.lineTo(176.00f, 40.00f);
+        p.cubicTo(198.09f, 40.00f, 216.00f, 57.91f, 216.00f, 80.00f);
+        p.close();
+        p.moveTo(192.00f, 76.00f);
+        p.cubicTo(192.00f, 82.63f, 186.63f, 88.00f, 180.00f, 88.00f);
+        p.cubicTo(173.37f, 88.00f, 168.00f, 82.63f, 168.00f, 76.00f);
+        p.cubicTo(168.00f, 69.37f, 173.37f, 64.00f, 180.00f, 64.00f);
+        p.cubicTo(186.63f, 64.00f, 192.00f, 69.37f, 192.00f, 76.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_sms() {
+        Path p = new Path();
+        p.moveTo(140.00f, 128.00f);
+        p.cubicTo(140.00f, 134.63f, 134.63f, 140.00f, 128.00f, 140.00f);
+        p.cubicTo(121.37f, 140.00f, 116.00f, 134.63f, 116.00f, 128.00f);
+        p.cubicTo(116.00f, 121.37f, 121.37f, 116.00f, 128.00f, 116.00f);
+        p.cubicTo(134.63f, 116.00f, 140.00f, 121.37f, 140.00f, 128.00f);
+        p.close();
+        p.moveTo(84.00f, 116.00f);
+        p.cubicTo(77.37f, 116.00f, 72.00f, 121.37f, 72.00f, 128.00f);
+        p.cubicTo(72.00f, 134.63f, 77.37f, 140.00f, 84.00f, 140.00f);
+        p.cubicTo(90.63f, 140.00f, 96.00f, 134.63f, 96.00f, 128.00f);
+        p.cubicTo(96.00f, 121.37f, 90.63f, 116.00f, 84.00f, 116.00f);
+        p.close();
+        p.moveTo(172.00f, 116.00f);
+        p.cubicTo(165.37f, 116.00f, 160.00f, 121.37f, 160.00f, 128.00f);
+        p.cubicTo(160.00f, 134.63f, 165.37f, 140.00f, 172.00f, 140.00f);
+        p.cubicTo(178.63f, 140.00f, 184.00f, 134.63f, 184.00f, 128.00f);
+        p.cubicTo(184.00f, 121.37f, 178.63f, 116.00f, 172.00f, 116.00f);
+        p.close();
+        p.moveTo(232.00f, 128.00f);
+        p.cubicTo(232.01f, 164.52f, 212.86f, 198.37f, 181.55f, 217.18f);
+        p.cubicTo(150.24f, 235.98f, 111.36f, 236.99f, 79.12f, 219.82f);
+        p.lineTo(45.07f, 231.17f);
+        p.cubicTo(39.32f, 233.09f, 32.98f, 231.59f, 28.69f, 227.31f);
+        p.cubicTo(24.41f, 223.02f, 22.91f, 216.68f, 24.83f, 210.93f);
+        p.lineTo(36.18f, 176.88f);
+        p.cubicTo(15.86f, 138.67f, 21.32f, 91.88f, 49.89f, 59.37f);
+        p.cubicTo(78.47f, 26.87f, 124.18f, 15.46f, 164.67f, 30.72f);
+        p.cubicTo(205.17f, 45.98f, 231.98f, 84.73f, 232.00f, 128.00f);
+        p.close();
+        p.moveTo(216.00f, 128.00f);
+        p.cubicTo(215.99f, 91.00f, 192.84f, 57.96f, 158.07f, 45.32f);
+        p.cubicTo(123.30f, 32.68f, 84.34f, 43.14f, 60.57f, 71.49f);
+        p.cubicTo(36.80f, 99.84f, 33.30f, 140.03f, 51.81f, 172.06f);
+        p.cubicTo(52.96f, 174.04f, 53.20f, 176.43f, 52.47f, 178.60f);
+        p.lineTo(40.00f, 216.00f);
+        p.lineTo(77.40f, 203.53f);
+        p.cubicTo(78.21f, 203.25f, 79.07f, 203.11f, 79.93f, 203.11f);
+        p.cubicTo(81.34f, 203.11f, 82.71f, 203.48f, 83.93f, 204.19f);
+        p.cubicTo(111.16f, 219.94f, 144.73f, 219.96f, 171.97f, 204.25f);
+        p.cubicTo(199.22f, 188.53f, 216.01f, 159.46f, 216.00f, 128.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_gmail() {
+        Path p = new Path();
+        p.moveTo(224.00f, 48.00f);
+        p.lineTo(32.00f, 48.00f);
+        p.cubicTo(27.58f, 48.00f, 24.00f, 51.58f, 24.00f, 56.00f);
+        p.lineTo(24.00f, 192.00f);
+        p.cubicTo(24.00f, 200.84f, 31.16f, 208.00f, 40.00f, 208.00f);
+        p.lineTo(216.00f, 208.00f);
+        p.cubicTo(224.84f, 208.00f, 232.00f, 200.84f, 232.00f, 192.00f);
+        p.lineTo(232.00f, 56.00f);
+        p.cubicTo(232.00f, 51.58f, 228.42f, 48.00f, 224.00f, 48.00f);
+        p.close();
+        p.moveTo(203.43f, 64.00f);
+        p.lineTo(128.00f, 133.15f);
+        p.lineTo(52.57f, 64.00f);
+        p.close();
+        p.moveTo(216.00f, 192.00f);
+        p.lineTo(40.00f, 192.00f);
+        p.lineTo(40.00f, 74.19f);
+        p.lineTo(122.59f, 149.90f);
+        p.cubicTo(125.65f, 152.71f, 130.35f, 152.71f, 133.41f, 149.90f);
+        p.lineTo(216.00f, 74.19f);
+        p.lineTo(216.00f, 192.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_phone2() {
+        Path p = new Path();
+        p.moveTo(222.37f, 158.46f);
+        p.lineTo(175.26f, 137.35f);
+        p.lineTo(175.13f, 137.29f);
+        p.cubicTo(170.16f, 135.16f, 164.46f, 135.69f, 159.96f, 138.69f);
+        p.cubicTo(159.70f, 138.86f, 159.45f, 139.05f, 159.21f, 139.25f);
+        p.lineTo(134.87f, 160.00f);
+        p.cubicTo(119.45f, 152.51f, 103.53f, 136.71f, 96.04f, 121.49f);
+        p.lineTo(116.82f, 96.78f);
+        p.cubicTo(117.02f, 96.53f, 117.21f, 96.28f, 117.39f, 96.01f);
+        p.cubicTo(120.32f, 91.53f, 120.82f, 85.87f, 118.71f, 80.95f);
+        p.lineTo(118.71f, 80.83f);
+        p.lineTo(97.54f, 33.64f);
+        p.cubicTo(94.72f, 27.13f, 87.96f, 23.26f, 80.92f, 24.12f);
+        p.cubicTo(52.89f, 27.81f, 31.95f, 51.73f, 32.00f, 80.00f);
+        p.cubicTo(32.00f, 159.40f, 96.60f, 224.00f, 176.00f, 224.00f);
+        p.cubicTo(204.27f, 224.05f, 228.19f, 203.11f, 231.88f, 175.08f);
+        p.cubicTo(232.74f, 168.05f, 228.87f, 161.28f, 222.37f, 158.46f);
+        p.close();
+        p.moveTo(176.00f, 208.00f);
+        p.cubicTo(105.34f, 207.92f, 48.08f, 150.66f, 48.00f, 80.00f);
+        p.cubicTo(47.92f, 59.80f, 62.85f, 42.68f, 82.87f, 40.00f);
+        p.cubicTo(82.87f, 40.04f, 82.87f, 40.08f, 82.87f, 40.12f);
+        p.lineTo(103.87f, 87.12f);
+        p.lineTo(83.20f, 111.86f);
+        p.cubicTo(82.99f, 112.10f, 82.80f, 112.36f, 82.63f, 112.63f);
+        p.cubicTo(79.57f, 117.33f, 79.19f, 123.28f, 81.63f, 128.33f);
+        p.cubicTo(90.69f, 146.86f, 109.36f, 165.39f, 128.09f, 174.44f);
+        p.cubicTo(133.17f, 176.86f, 139.16f, 176.42f, 143.84f, 173.30f);
+        p.cubicTo(144.10f, 173.13f, 144.34f, 172.94f, 144.58f, 172.74f);
+        p.lineTo(168.89f, 152.00f);
+        p.lineTo(215.89f, 173.05f);
+        p.lineTo(215.89f, 173.05f);
+        p.cubicTo(215.89f, 173.05f, 215.97f, 173.05f, 216.00f, 173.05f);
+        p.cubicTo(213.35f, 193.10f, 196.23f, 208.07f, 176.00f, 208.00f);
+        p.close();
+        return p;
+    }
+
     private void drawUnifiedBar(Canvas c, Rect g) {
         int ink = 0xFFE4E6EB;          // icônes inactives
         int inkOn = 0xFFFFFFFF;        // icône active
@@ -2216,19 +2444,20 @@ public class MaskService extends AccessibilityService {
         int sep = g.top + dp(prefs.getInt("ubar_sep", 6));   // trait de séparation, réglable
         c.drawRect(g.left, sep, g.right, sep + Math.max(1, dp(1) / 2), line);
         Rect area = new Rect(g.left, g.top, g.right, g.top + dp(prefs.getInt("ubar_h", 78)));
-        float w = area.width() / 4f;
-        for (int i = 1; i <= 4; i++) {
+        float w = area.width() / 5f;
+        for (int i = 1; i <= 5; i++) {
             Rect cell = new Rect((int) (area.left + (i - 1) * w), area.top, (int) (area.left + i * w), area.bottom);
             boolean active = i == ubarActive;
             if (active) {
                 Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
                 pill.setColor(pillColor);
-                float pw = dp(32), ph = dp(17);
+                float pw = dp(26), ph = dp(17);
                 c.drawRoundRect(cell.centerX() - pw, cell.centerY() - ph,
                         cell.centerX() + pw, cell.centerY() + ph, ph, ph, pill);
             }
             iconColor = active ? inkOn : ink;
-            fillIcon(c, cell, i == 1 ? phos_chat() : i == 2 ? phos_plane() : i == 3 ? phos_mail() : phos_phone());
+            fillIcon(c, cell, i == 1 ? phos_wa() : i == 2 ? phos_ig() : i == 3 ? phos_sms()
+                    : i == 4 ? phos_gmail() : phos_phone2(), prefs.getInt("ubar_icon", 26));
             iconColor = 0xFFFFFFFF;
         }
     }
@@ -3543,11 +3772,12 @@ public class MaskService extends AccessibilityService {
     // les petites fenêtres ci-dessous ne servent plus qu'à bloquer le toucher.
     private void showMasks(Map<String, Rect> want0, int unusedColor) {
         if (wm == null) return;
-        if (ubarActive == 4 && prefs.getBoolean("phone_top", true)) {
+        if (ubarActive == 5 && prefs.getBoolean("phone_top", true)) {
             want0 = new HashMap<>(want0);
             want0.put("ptop", ptopRect());
         }
-        if (ubarOn) {
+        if (ubarOn && imeTop() < 0) {
+            // le clavier ouvert cache la barre, dans toutes les applications ;
             // la barre unique remplace l'ancienne barre de WhatsApp (onglets du bas)
             want0 = new HashMap<>(want0);
             want0.remove("actus");
