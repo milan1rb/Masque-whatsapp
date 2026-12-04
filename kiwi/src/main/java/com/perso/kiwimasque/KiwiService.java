@@ -12,14 +12,21 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import java.util.Locale;
+
 /**
- * Dans Kiwi Browser, quand on appuie sur le « + » d'un groupe d'onglets, la nouvelle page
- * s'ouvre normalement ; après un court délai, on appuie sur le bouton Accueil.
+ * Dans le navigateur choisi, quand on appuie sur le « + » d'un groupe d'onglets,
+ * la nouvelle page s'ouvre normalement, puis le bouton Accueil est pressé.
  */
 public class KiwiService extends AccessibilityService {
 
-    static final String KIWI = "com.kiwibrowser.browser";
+    static final String PREFS = "kiwi";
+    static final String DEFAULT_PKG = "com.kiwibrowser.browser";
     static volatile boolean running = false;
+    static volatile String lastLog = "Rien pour l'instant";
+
+    /** Noms possibles du bouton Accueil, selon la langue. */
+    private static final String[] HOME = {"accueil", "page d'accueil", "home", "home page"};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int screenW, screenH;
@@ -33,21 +40,29 @@ public class KiwiService extends AccessibilityService {
         wm.getDefaultDisplay().getRealMetrics(dm);
         screenW = dm.widthPixels;
         screenH = dm.heightPixels;
+        log("Service connecté");
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e.getEventType() != AccessibilityEvent.TYPE_VIEW_CLICKED) return;
-        if (!KIWI.equals(String.valueOf(e.getPackageName()))) return;
-        if (!getSharedPreferences("kiwi", MODE_PRIVATE).getBoolean("on", true)) return;
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!prefs.getBoolean("on", true)) return;
+        String target = prefs.getString("pkg", DEFAULT_PKG);
+        if (!target.equals(String.valueOf(e.getPackageName()))) return;
         AccessibilityNodeInfo src = e.getSource();
         if (src == null) return;
         Rect b = new Rect();
         src.getBoundsInScreen(b);
+        if (b.isEmpty()) return;
         // le « + » : en bas à droite, assez petit pour être un bouton
-        if (b.isEmpty() || b.centerY() < screenH * 0.9f || b.centerX() < screenW * 0.8f
-                || b.width() > screenW * 0.3f) return;
-        homeAfterDelay();
+        if (b.centerY() < screenH * 0.9f || b.centerX() < screenW * 0.8f
+                || b.width() > screenW * 0.3f) {
+            return;
+        }
+        int delay = prefs.getInt("delay", 800);
+        log("« + » touché, Accueil dans " + delay + " ms");
+        handler.postDelayed(this::tapHome, delay);
     }
 
     @Override
@@ -60,19 +75,62 @@ public class KiwiService extends AccessibilityService {
         super.onDestroy();
     }
 
-    /** Appuie sur Accueil après le délai réglé dans l'application. */
-    private void homeAfterDelay() {
-        int delay = getSharedPreferences("kiwi", MODE_PRIVATE).getInt("delay", 800);
-        handler.postDelayed(this::tapHome, delay);
+    /** Touche le bouton Accueil : par son nom si on le trouve, sinon en haut à gauche. */
+    private void tapHome() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        AccessibilityNodeInfo home = root == null ? null : findHome(root, 0);
+        if (home != null) {
+            AccessibilityNodeInfo cur = home;
+            for (int i = 0; i < 4 && cur != null; i++) {
+                if (cur.isClickable() && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    log("Bouton Accueil touché");
+                    return;
+                }
+                cur = cur.getParent();
+            }
+            Rect r = new Rect();
+            home.getBoundsInScreen(r);
+            if (!r.isEmpty()) { tap(r.centerX(), r.centerY()); log("Accueil touché à sa position"); return; }
+        }
+        tap(screenW * 0.065f, screenH * 0.0625f);
+        log("Accueil introuvable : appui en haut à gauche");
     }
 
-    /** Touche le bouton Accueil, en haut à gauche de Kiwi. */
-    private void tapHome() {
-        float x = screenW * 0.065f, y = screenH * 0.0625f;
+    /** Cherche le bouton Accueil dans la barre du haut. */
+    private AccessibilityNodeInfo findHome(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 25) return null;
+        if (n.isVisibleToUser()) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (!r.isEmpty() && r.centerY() < screenH * 0.2f) {
+                String label = n.getContentDescription() != null
+                        ? n.getContentDescription().toString()
+                        : (n.getText() == null ? "" : n.getText().toString());
+                label = label.toLowerCase(Locale.ROOT).trim();
+                for (String h : HOME) {
+                    if (label.equals(h)) return n;
+                }
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = findHome(n.getChild(i), depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private void tap(float x, float y) {
         Path p = new Path();
         p.moveTo(x, y);
         p.lineTo(x + 1, y);
-        dispatchGesture(new GestureDescription.Builder().addStroke(
-                new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
+        try {
+            dispatchGesture(new GestureDescription.Builder().addStroke(
+                    new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
+        } catch (Exception ignored) { }
+    }
+
+    static void log(String s) {
+        lastLog = new java.text.SimpleDateFormat("HH:mm:ss", Locale.FRANCE)
+                .format(new java.util.Date()) + "  " + s;
     }
 }

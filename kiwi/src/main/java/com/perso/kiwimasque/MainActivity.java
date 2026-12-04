@@ -1,101 +1,215 @@
 package com.perso.kiwimasque;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
-import android.widget.EditText;
-import android.content.Intent;
-import android.content.SharedPreferences;
-import android.graphics.Typeface;
-import android.os.Bundle;
-import android.provider.Settings;
-import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private TextView status;
+    private TextView chosen;
+    private TextView journal;
+    private LinearLayout root;
+    private LinearLayout appList;
+    private boolean allApps = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences("kiwi", MODE_PRIVATE);
+        prefs = getSharedPreferences(KiwiService.PREFS, MODE_PRIVATE);
         int pad = dp(16);
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
-        setContentView(root);
+        root.setPadding(pad, pad, pad, dp(40));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(root);
+        setContentView(scroll);
 
         status = new TextView(this);
         status.setTextSize(17);
-        status.setPadding(0, 0, 0, dp(12));
+        status.setPadding(0, 0, 0, dp(10));
         root.addView(status);
+        button("Ouvrir les réglages d'accessibilité",
+                () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
-        TextView title = new TextView(this);
-        title.setText("Kiwi Masque");
-        title.setTextSize(22);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, 0, 0, dp(8));
-        root.addView(title);
+        title("Kiwi Masque");
+        help("Dans le navigateur choisi ci-dessous, quand tu es dans un groupe d'onglets, "
+                + "le « + » en bas à droite ouvre la nouvelle page, puis le bouton Accueil "
+                + "en haut à gauche est pressé.");
+        check("on", "Activer", true);
 
-        TextView help = new TextView(this);
-        help.setText("Dans Kiwi Browser, dans un groupe d'onglets : le « + » en bas à droite ouvre "
-                + "la nouvelle page normalement, puis le bouton Accueil en haut à gauche est pressé "
-                + "après le délai ci-dessous.");
-        help.setTextSize(14);
-        help.setPadding(0, 0, 0, dp(12));
-        root.addView(help);
+        title("Navigateur");
+        chosen = new TextView(this);
+        chosen.setTextSize(13);
+        chosen.setPadding(0, 0, 0, dp(6));
+        root.addView(chosen);
+        help("Choisis l'application à surveiller. Les navigateurs sont listés en premier.");
+        appList = new LinearLayout(this);
+        appList.setOrientation(LinearLayout.VERTICAL);
+        root.addView(appList);
+        button("Afficher toutes les applications", () -> { allApps = true; fillApps(); });
 
-        CheckBox on = new CheckBox(this);
-        on.setText("Activer");
-        on.setChecked(prefs.getBoolean("on", true));
-        on.setOnCheckedChangeListener((b, c) -> {
-            prefs.edit().putBoolean("on", c).apply();
-            refresh();
-        });
-        root.addView(on);
+        title("Réglage");
+        number("delay", 800, 0, 3000, "Attente avant l'appui sur Accueil (millisecondes)");
 
-        TextView dl = new TextView(this);
-        dl.setText("Délai avant l'appui sur Accueil (en millisecondes, 0 à 3000)");
-        dl.setTextSize(14);
-        dl.setPadding(0, dp(8), 0, 0);
-        root.addView(dl);
-        EditText delay = new EditText(this);
-        delay.setSingleLine(true);
-        delay.setInputType(InputType.TYPE_CLASS_NUMBER);
-        delay.setText(String.valueOf(prefs.getInt("delay", 800)));
-        delay.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
-            public void onTextChanged(CharSequence c, int a, int b, int d) { }
-            public void afterTextChanged(Editable e) {
-                int v = 800;
-                try { v = Integer.parseInt(e.toString().trim()); } catch (Exception ignored) { }
-                prefs.edit().putInt("delay", Math.max(0, Math.min(3000, v))).apply();
-            }
-        });
-        root.addView(delay);
-
-        Button acc = new Button(this);
-        acc.setText("Ouvrir les réglages d'accessibilité");
-        acc.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        root.addView(acc);
+        title("Diagnostic");
+        help("Dernière action du service. À regarder si rien ne se passe.");
+        journal = new TextView(this);
+        journal.setTextSize(13);
+        journal.setTypeface(Typeface.MONOSPACE);
+        journal.setTextIsSelectable(true);
+        root.addView(journal);
+        button("Rafraîchir", this::refresh);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        fillApps();
         refresh();
+    }
+
+    /** La liste des applications : navigateurs d'abord, puis tout le reste si demandé. */
+    private void fillApps() {
+        appList.removeAllViews();
+        PackageManager pm = getPackageManager();
+        Map<String, String> apps = new LinkedHashMap<>();
+
+        List<ResolveInfo> browsers = pm.queryIntentActivities(
+                new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), 0);
+        for (ResolveInfo r : browsers) {
+            apps.put(r.activityInfo.packageName, String.valueOf(r.loadLabel(pm)));
+        }
+        if (allApps) {
+            List<ResolveInfo> all = pm.queryIntentActivities(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+            List<String> names = new ArrayList<>();
+            Map<String, String> rest = new LinkedHashMap<>();
+            for (ResolveInfo r : all) {
+                String pkg = r.activityInfo.packageName;
+                if (apps.containsKey(pkg) || rest.containsKey(pkg)) continue;
+                rest.put(pkg, String.valueOf(r.loadLabel(pm)));
+                names.add(pkg);
+            }
+            Collections.sort(names, (a, b) ->
+                    String.valueOf(rest.get(a)).compareToIgnoreCase(String.valueOf(rest.get(b))));
+            for (String pkg : names) apps.put(pkg, rest.get(pkg));
+        }
+
+        String current = prefs.getString("pkg", KiwiService.DEFAULT_PKG);
+        for (Map.Entry<String, String> e : apps.entrySet()) {
+            final String pkg = e.getKey();
+            boolean sel = pkg.equals(current);
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            b.setText((sel ? "✅  " : "") + e.getValue() + "\n" + pkg);
+            b.setTextSize(12);
+            b.setOnClickListener(v -> {
+                prefs.edit().putString("pkg", pkg).apply();
+                Toast.makeText(this, "Surveillé : " + pkg, Toast.LENGTH_SHORT).show();
+                fillApps();
+                refresh();
+            });
+            appList.addView(b);
+        }
     }
 
     private void refresh() {
         boolean on = KiwiService.running;
-        status.setText(on ? "✅ Service actif" : "❌ Service inactif : active-le dans l'accessibilité");
+        status.setText(on ? "✅ Service actif"
+                : "❌ Service inactif : active « Kiwi Masque » dans l'accessibilité");
         status.setTextColor(on ? 0xFF4CAF50 : 0xFFE53935);
+        String pkg = prefs.getString("pkg", KiwiService.DEFAULT_PKG);
+        String label = pkg;
+        try {
+            ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0);
+            label = getPackageManager().getApplicationLabel(ai) + "  (" + pkg + ")";
+        } catch (Exception e) {
+            label = pkg + "  — pas installée";
+        }
+        if (chosen != null) chosen.setText("Application surveillée : " + label);
+        if (journal != null) journal.setText(KiwiService.lastLog);
+    }
+
+    // ---------- Petits outils d'interface ----------
+
+    private void title(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(20);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(0, dp(20), 0, dp(4));
+        root.addView(t);
+    }
+
+    private void help(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(13);
+        t.setPadding(0, 0, 0, dp(6));
+        root.addView(t);
+    }
+
+    private void check(String key, String label, boolean def) {
+        CheckBox c = new CheckBox(this);
+        c.setText(label);
+        c.setChecked(prefs.getBoolean(key, def));
+        c.setOnCheckedChangeListener((b, v) -> prefs.edit().putBoolean(key, v).apply());
+        root.addView(c);
+    }
+
+    private void number(String key, int def, int min, int max, String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(13);
+        t.setPadding(0, dp(8), 0, 0);
+        root.addView(t);
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        e.setText(String.valueOf(prefs.getInt(key, def)));
+        e.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            public void onTextChanged(CharSequence c, int a, int b, int d) { }
+            public void afterTextChanged(Editable s) {
+                int v = def;
+                try { v = Integer.parseInt(s.toString().trim()); } catch (Exception ignored) { }
+                prefs.edit().putInt(key, Math.max(min, Math.min(max, v))).apply();
+            }
+        });
+        root.addView(e);
+    }
+
+    private void button(String label, Runnable action) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> action.run());
+        root.addView(b);
     }
 
     private int dp(int v) {
