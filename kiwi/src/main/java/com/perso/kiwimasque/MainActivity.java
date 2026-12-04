@@ -32,7 +32,6 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private TextView status;
     private TextView chosen;
-    private TextView side;
     private TextView method;
     private TextView journal;
     private LinearLayout root;
@@ -59,9 +58,8 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         title("Kiwi Masque");
-        help("Dans un groupe d'onglets du navigateur choisi ci-dessous : le « + » ouvre un "
-                + "nouvel onglet dans le groupe, puis le bouton Accueil est pressé, "
-                + "pour que l'onglet affiche ta page d'accueil.");
+        help("Une seule mission : quand tu touches le « + » en bas à droite de la barre "
+                + "des onglets, créer un nouvel onglet dans le groupe où tu es.");
         check("on", "Activer", true);
 
         title("Navigateur");
@@ -75,30 +73,21 @@ public class MainActivity extends Activity {
         root.addView(appList);
         button("Afficher toutes les applications", () -> { allApps = true; fillApps(); });
 
-        title("Où se trouve le « + »");
-        side = new TextView(this);
-        side.setTextSize(13);
-        side.setPadding(0, 0, 0, dp(6));
-        root.addView(side);
-        button("En bas à gauche", () -> setSide("left"));
-        button("En bas à droite", () -> setSide("right"));
-        button("Les deux côtés", () -> setSide("both"));
-
-        title("Ce qui se passe ensuite");
+        title("Comment créer l'onglet");
         method = new TextView(this);
         method.setTextSize(13);
         method.setPadding(0, 0, 0, dp(6));
         root.addView(method);
-        help("Deux façons de faire. « Bouton Accueil » presse le bouton du navigateur : "
-                + "si le « + » n'a pas vraiment créé d'onglet, c'est l'onglet affiché qui revient "
-                + "à l'accueil. « Adresse dans un nouvel onglet » demande au navigateur "
-                + "d'ouvrir lui-même un onglet neuf sur l'adresse ci-dessous.");
-        button("Bouton Accueil", () -> setMode("home"));
-        button("Adresse dans un nouvel onglet", () -> setMode("url"));
-        text("url", "", "Adresse de ta page d'accueil");
+        help("Quatre façons de faire. Essaie-les dans cet ordre et garde celle qui crée "
+                + "vraiment un onglet dans ton groupe.");
+        button("1 · Le « + » de la barre du haut", () -> setMode("top"));
+        button("2 · Menu ⋮ puis « Nouvel onglet »", () -> setMode("menu"));
+        button("3 · Ouvrir une adresse dans un onglet neuf", () -> setMode("url"));
+        button("4 · Le bouton Accueil", () -> setMode("home"));
+        text("url", "", "Adresse, pour la façon 3");
 
         title("Réglage");
-        number("delay", 800, 0, 3000, "Attente avant d'agir (millisecondes)");
+        number("delay", 600, 0, 3000, "Attente avant d'agir (millisecondes)");
 
         title("Diagnostic");
         help("Dernière action du service. À regarder si rien ne se passe.");
@@ -178,15 +167,12 @@ public class MainActivity extends Activity {
         if (chosen != null) chosen.setText("Application surveillée : " + label);
         if (journal != null) journal.setText(KiwiService.journal());
         if (method != null) {
-            method.setText("Méthode : " + ("url".equals(prefs.getString("mode", "home"))
-                    ? "ouvrir l'adresse dans un nouvel onglet" : "presser le bouton Accueil"));
+            String m = prefs.getString("mode", "top");
+            method.setText("Façon choisie : " + ("menu".equals(m) ? "2 · menu ⋮"
+                    : "url".equals(m) ? "3 · adresse dans un onglet neuf"
+                    : "home".equals(m) ? "4 · bouton Accueil" : "1 · le « + » du haut"));
         }
-        if (side != null) {
-            String s = prefs.getString("side", "right");
-            side.setText("Côté surveillé : "
-                    + ("left".equals(s) ? "en bas à gauche"
-                    : "right".equals(s) ? "en bas à droite" : "les deux côtés"));
-        }
+
     }
 
     private void setMode(String m) {
@@ -211,11 +197,6 @@ public class MainActivity extends Activity {
             }
         });
         root.addView(e);
-    }
-
-    private void setSide(String s) {
-        prefs.edit().putString("side", s).apply();
-        refresh();
     }
 
     // ---------- Petits outils d'interface ----------
