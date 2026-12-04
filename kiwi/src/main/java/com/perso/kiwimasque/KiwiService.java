@@ -72,7 +72,7 @@ public class KiwiService extends AccessibilityService {
         }
 
         // sinon : un petit bouton, en bas, près d'un bord
-        String side = prefs.getString("side", "left");
+        String side = prefs.getString("side", "right");
         boolean low = b.centerY() > screenH * 0.88f;
         boolean small = b.width() < screenW * 0.3f;
         boolean atLeft = b.centerX() < screenW * 0.25f;
@@ -86,8 +86,8 @@ public class KiwiService extends AccessibilityService {
             return;
         }
         int delay = prefs.getInt("delay", 800);
-        log("« + » reconnu (" + (named ? "par son nom" : "par sa place") + "), Accueil dans " + delay + " ms");
-        handler.postDelayed(this::tapHome, delay);
+        log("« + » reconnu (" + (named ? "par son nom" : "par sa place") + "), suite dans " + delay + " ms");
+        handler.postDelayed(this::afterPlus, delay);
     }
 
     @Override
@@ -98,6 +98,29 @@ public class KiwiService extends AccessibilityService {
         running = false;
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    /** Ce qu'on fait une fois le « + » touché : selon la méthode choisie. */
+    private void afterPlus() {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String url = prefs.getString("url", "").trim();
+        if ("url".equals(prefs.getString("mode", "home")) && !url.isEmpty()) {
+            if (!url.startsWith("http")) url = "https://" + url;
+            android.content.Intent i = new android.content.Intent(
+                    android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+            i.setPackage(prefs.getString("pkg", DEFAULT_PKG));
+            i.putExtra(android.provider.Browser.EXTRA_CREATE_NEW_TAB, true);
+            i.putExtra(android.provider.Browser.EXTRA_APPLICATION_ID, getPackageName());
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(i);
+                log("Page ouverte dans un nouvel onglet : " + url);
+            } catch (Exception e) {
+                log("Le navigateur a refusé l'adresse");
+            }
+            return;
+        }
+        tapHome();
     }
 
     /** Touche le bouton Accueil : par son nom si on le trouve, sinon en haut à gauche. */

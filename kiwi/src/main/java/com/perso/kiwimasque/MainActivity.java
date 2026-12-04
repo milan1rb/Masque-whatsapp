@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView chosen;
     private TextView side;
+    private TextView method;
     private TextView journal;
     private LinearLayout root;
     private LinearLayout appList;
@@ -83,8 +84,21 @@ public class MainActivity extends Activity {
         button("En bas à droite", () -> setSide("right"));
         button("Les deux côtés", () -> setSide("both"));
 
+        title("Ce qui se passe ensuite");
+        method = new TextView(this);
+        method.setTextSize(13);
+        method.setPadding(0, 0, 0, dp(6));
+        root.addView(method);
+        help("Deux façons de faire. « Bouton Accueil » presse le bouton du navigateur : "
+                + "si le « + » n'a pas vraiment créé d'onglet, c'est l'onglet affiché qui revient "
+                + "à l'accueil. « Adresse dans un nouvel onglet » demande au navigateur "
+                + "d'ouvrir lui-même un onglet neuf sur l'adresse ci-dessous.");
+        button("Bouton Accueil", () -> setMode("home"));
+        button("Adresse dans un nouvel onglet", () -> setMode("url"));
+        text("url", "", "Adresse de ta page d'accueil");
+
         title("Réglage");
-        number("delay", 800, 0, 3000, "Attente avant l'appui sur Accueil (millisecondes)");
+        number("delay", 800, 0, 3000, "Attente avant d'agir (millisecondes)");
 
         title("Diagnostic");
         help("Dernière action du service. À regarder si rien ne se passe.");
@@ -163,12 +177,40 @@ public class MainActivity extends Activity {
         }
         if (chosen != null) chosen.setText("Application surveillée : " + label);
         if (journal != null) journal.setText(KiwiService.journal());
+        if (method != null) {
+            method.setText("Méthode : " + ("url".equals(prefs.getString("mode", "home"))
+                    ? "ouvrir l'adresse dans un nouvel onglet" : "presser le bouton Accueil"));
+        }
         if (side != null) {
-            String s = prefs.getString("side", "left");
+            String s = prefs.getString("side", "right");
             side.setText("Côté surveillé : "
                     + ("left".equals(s) ? "en bas à gauche"
                     : "right".equals(s) ? "en bas à droite" : "les deux côtés"));
         }
+    }
+
+    private void setMode(String m) {
+        prefs.edit().putString("mode", m).apply();
+        refresh();
+    }
+
+    private void text(String key, String def, String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(13);
+        t.setPadding(0, dp(8), 0, 0);
+        root.addView(t);
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setText(prefs.getString(key, def));
+        e.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            public void onTextChanged(CharSequence c, int a, int b, int d) { }
+            public void afterTextChanged(Editable s) {
+                prefs.edit().putString(key, s.toString().trim()).apply();
+            }
+        });
+        root.addView(e);
     }
 
     private void setSide(String s) {
