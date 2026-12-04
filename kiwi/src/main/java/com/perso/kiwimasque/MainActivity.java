@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private TextView status;
     private TextView chosen;
+    private TextView side;
     private TextView journal;
     private LinearLayout root;
     private LinearLayout appList;
@@ -57,9 +58,9 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         title("Kiwi Masque");
-        help("Dans le navigateur choisi ci-dessous, quand tu es dans un groupe d'onglets, "
-                + "le « + » en bas à droite ouvre la nouvelle page, puis le bouton Accueil "
-                + "en haut à gauche est pressé.");
+        help("Dans un groupe d'onglets du navigateur choisi ci-dessous : le « + » ouvre un "
+                + "nouvel onglet dans le groupe, puis le bouton Accueil est pressé, "
+                + "pour que l'onglet affiche ta page d'accueil.");
         check("on", "Activer", true);
 
         title("Navigateur");
@@ -72,6 +73,15 @@ public class MainActivity extends Activity {
         appList.setOrientation(LinearLayout.VERTICAL);
         root.addView(appList);
         button("Afficher toutes les applications", () -> { allApps = true; fillApps(); });
+
+        title("Où se trouve le « + »");
+        side = new TextView(this);
+        side.setTextSize(13);
+        side.setPadding(0, 0, 0, dp(6));
+        root.addView(side);
+        button("En bas à gauche", () -> setSide("left"));
+        button("En bas à droite", () -> setSide("right"));
+        button("Les deux côtés", () -> setSide("both"));
 
         title("Réglage");
         number("delay", 800, 0, 3000, "Attente avant l'appui sur Accueil (millisecondes)");
@@ -152,7 +162,18 @@ public class MainActivity extends Activity {
             label = pkg + "  — pas installée";
         }
         if (chosen != null) chosen.setText("Application surveillée : " + label);
-        if (journal != null) journal.setText(KiwiService.lastLog);
+        if (journal != null) journal.setText(KiwiService.journal());
+        if (side != null) {
+            String s = prefs.getString("side", "left");
+            side.setText("Côté surveillé : "
+                    + ("left".equals(s) ? "en bas à gauche"
+                    : "right".equals(s) ? "en bas à droite" : "les deux côtés"));
+        }
+    }
+
+    private void setSide(String s) {
+        prefs.edit().putString("side", s).apply();
+        refresh();
     }
 
     // ---------- Petits outils d'interface ----------

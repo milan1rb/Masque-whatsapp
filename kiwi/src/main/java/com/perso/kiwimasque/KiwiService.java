@@ -23,10 +23,15 @@ public class KiwiService extends AccessibilityService {
     static final String PREFS = "kiwi";
     static final String DEFAULT_PKG = "com.kiwibrowser.browser";
     static volatile boolean running = false;
-    static volatile String lastLog = "Rien pour l'instant";
+    private static final java.util.ArrayDeque<String> JOURNAL = new java.util.ArrayDeque<>();
 
     /** Noms possibles du bouton Accueil, selon la langue. */
     private static final String[] HOME = {"accueil", "page d'accueil", "home", "home page"};
+
+    /** Noms possibles du bouton « + », quand l'application en donne un. */
+    private static final String[] PLUS = {
+            "nouvel onglet", "nouvel onglet dans le groupe", "new tab", "new tab in group",
+            "ajouter un onglet", "add tab", "add new tab", "+"};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int screenW, screenH;
@@ -55,13 +60,33 @@ public class KiwiService extends AccessibilityService {
         Rect b = new Rect();
         src.getBoundsInScreen(b);
         if (b.isEmpty()) return;
-        // le « + » : en bas à droite, assez petit pour être un bouton
-        if (b.centerY() < screenH * 0.9f || b.centerX() < screenW * 0.8f
-                || b.width() > screenW * 0.3f) {
+
+        String label = src.getContentDescription() != null
+                ? src.getContentDescription().toString()
+                : (src.getText() == null ? "" : src.getText().toString());
+        label = label.toLowerCase(Locale.ROOT).trim();
+
+        boolean named = false;
+        for (String s : PLUS) {
+            if (label.equals(s) || (!label.isEmpty() && label.startsWith(s))) { named = true; break; }
+        }
+
+        // sinon : un petit bouton, en bas, près d'un bord
+        String side = prefs.getString("side", "left");
+        boolean low = b.centerY() > screenH * 0.88f;
+        boolean small = b.width() < screenW * 0.3f;
+        boolean atLeft = b.centerX() < screenW * 0.25f;
+        boolean atRight = b.centerX() > screenW * 0.75f;
+        boolean edge = "left".equals(side) ? atLeft : "right".equals(side) ? atRight : (atLeft || atRight);
+        boolean placed = low && small && edge;
+
+        if (!named && !placed) {
+            log("Appui ignoré : « " + label + " » en " + b.centerX() + "," + b.centerY()
+                    + " taille " + b.width() + "x" + b.height());
             return;
         }
         int delay = prefs.getInt("delay", 800);
-        log("« + » touché, Accueil dans " + delay + " ms");
+        log("« + » reconnu (" + (named ? "par son nom" : "par sa place") + "), Accueil dans " + delay + " ms");
         handler.postDelayed(this::tapHome, delay);
     }
 
@@ -130,7 +155,19 @@ public class KiwiService extends AccessibilityService {
     }
 
     static void log(String s) {
-        lastLog = new java.text.SimpleDateFormat("HH:mm:ss", Locale.FRANCE)
-                .format(new java.util.Date()) + "  " + s;
+        synchronized (JOURNAL) {
+            JOURNAL.addLast(new java.text.SimpleDateFormat("HH:mm:ss", Locale.FRANCE)
+                    .format(new java.util.Date()) + "  " + s);
+            while (JOURNAL.size() > 10) JOURNAL.removeFirst();
+        }
+    }
+
+    static String journal() {
+        synchronized (JOURNAL) {
+            if (JOURNAL.isEmpty()) return "Rien pour l'instant";
+            StringBuilder b = new StringBuilder();
+            for (String s : JOURNAL) b.append(s).append('\n');
+            return b.toString().trim();
+        }
     }
 }
