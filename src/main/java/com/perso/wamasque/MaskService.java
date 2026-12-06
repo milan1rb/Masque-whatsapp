@@ -1702,10 +1702,38 @@ public class MaskService extends AccessibilityService {
             try {
                 startActivity(i);
                 log("Instagram : recherche ouverte (" + uri + ")");
+                handler.postDelayed(() -> igSearchFocus(0), 800);
                 return;
             } catch (Exception ignored) { }
         }
         log("Instagram : la recherche n'a pas voulu s'ouvrir");
+    }
+
+    /** Pose le curseur dans le champ de recherche, pour que le clavier s'ouvre tout seul. */
+    private void igSearchFocus(int tries) {
+        if (tries > 5) { log("Recherche : champ de saisie introuvable"); return; }
+        if (imeTop() >= 0) { log("Recherche : clavier ouvert"); return; }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root != null && isInsta(root.getPackageName())) {
+            List<Item> items = new ArrayList<>();
+            collect(root, 0, items, 600);
+            for (Item it : items) {
+                if (!it.visible || it.r.isEmpty()) continue;
+                if (it.r.centerY() > H * 0.3) continue;
+                String label = (it.text + " " + it.desc).toLowerCase(Locale.ROOT);
+                boolean field = it.node.isEditable()
+                        || label.contains("recherch") || label.contains("search");
+                if (!field) continue;
+                AccessibilityNodeInfo c = clickableNode(it.node);
+                if (c != null) c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                else tapXY(it.r.centerX(), it.r.centerY());
+                it.node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                log("Recherche : champ touché, le clavier devrait s'ouvrir");
+                handler.postDelayed(() -> igSearchFocus(tries + 1), 600);
+                return;
+            }
+        }
+        handler.postDelayed(() -> igSearchFocus(tries + 1), 500);
     }
 
     /** Instagram : l'application DF Instagram si elle est installée, sinon la dernière vue. */
