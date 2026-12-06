@@ -84,7 +84,7 @@ public class KiwiService extends AccessibilityService {
         lastFire = now;
 
         int delay = prefs.getInt("delay", 600);
-        String how = prefs.getString("mode", "top");
+        String how = prefs.getString("mode", "url");
         log("« + » du bas touché → " + how + ", dans " + delay + " ms");
         handler.postDelayed(() -> act(how), delay);
     }
@@ -103,34 +103,12 @@ public class KiwiService extends AccessibilityService {
     private void act(String how) {
         switch (how) {
             case "menu": viaMenu(); break;
-            case "url": viaUrl(); break;
             case "home": viaHome(); break;
-            default: viaTopPlus(); break;
+            default: viaUrl(); break;
         }
     }
 
-    /** 1. Le « + » de la barre du haut. */
-    private void viaTopPlus() {
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) { log("Écran illisible"); return; }
-        for (Node n : nodes(root)) {
-            if (n.r.centerY() > screenH * 0.22f) continue;
-            if (matches(n.label, NEWTAB)) {
-                if (click(n.node)) { log("« + » du haut touché : « " + n.label + " »"); return; }
-            }
-        }
-        // rien trouvé : on note ce qu'il y a en haut, pour pouvoir régler
-        StringBuilder b = new StringBuilder("« + » du haut introuvable. En haut :");
-        int k = 0;
-        for (Node n : nodes(root)) {
-            if (n.r.centerY() > screenH * 0.22f || n.label.isEmpty()) continue;
-            b.append(" [").append(n.label).append(" @").append(n.r.centerX()).append("]");
-            if (++k > 8) break;
-        }
-        log(b.toString());
-    }
-
-    /** 2. Le menu à trois points, puis « Nouvel onglet ». */
+    /** Le menu à trois points, puis « Nouvel onglet ». */
     private void viaMenu() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) { log("Écran illisible"); return; }
@@ -157,7 +135,7 @@ public class KiwiService extends AccessibilityService {
         log("« Nouvel onglet » absent du menu");
     }
 
-    /** 3. Demander au navigateur d'ouvrir une adresse dans un onglet neuf. */
+    /** Demander au navigateur d'ouvrir une adresse dans un onglet neuf. */
     private void viaUrl() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String url = prefs.getString("url", "").trim();
@@ -176,7 +154,7 @@ public class KiwiService extends AccessibilityService {
         }
     }
 
-    /** 4. Le bouton Accueil : agit sur l'onglet affiché. */
+    /** Le bouton Accueil : agit sur l'onglet affiché. */
     private void viaHome() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null) {

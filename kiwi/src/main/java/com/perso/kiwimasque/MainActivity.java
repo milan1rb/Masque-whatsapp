@@ -78,13 +78,12 @@ public class MainActivity extends Activity {
         method.setTextSize(13);
         method.setPadding(0, 0, 0, dp(6));
         root.addView(method);
-        help("Quatre façons de faire. Essaie-les dans cet ordre et garde celle qui crée "
-                + "vraiment un onglet dans ton groupe.");
-        button("1 · Le « + » de la barre du haut", () -> setMode("top"));
+        help("Le « + » du haut n'est jamais touché. Trois façons de faire : garde celle "
+                + "qui crée vraiment un onglet dans ton groupe.");
+        button("1 · Ouvrir une adresse dans un onglet neuf", () -> setMode("url"));
         button("2 · Menu ⋮ puis « Nouvel onglet »", () -> setMode("menu"));
-        button("3 · Ouvrir une adresse dans un onglet neuf", () -> setMode("url"));
-        button("4 · Le bouton Accueil", () -> setMode("home"));
-        text("url", "", "Adresse, pour la façon 3");
+        button("3 · Le bouton Accueil", () -> setMode("home"));
+        text("url", "", "Adresse, pour la façon 1");
 
         title("Réglage");
         number("delay", 600, 0, 3000, "Attente avant d'agir (millisecondes)");
@@ -167,10 +166,9 @@ public class MainActivity extends Activity {
         if (chosen != null) chosen.setText("Application surveillée : " + label);
         if (journal != null) journal.setText(KiwiService.journal());
         if (method != null) {
-            String m = prefs.getString("mode", "top");
+            String m = prefs.getString("mode", "url");
             method.setText("Façon choisie : " + ("menu".equals(m) ? "2 · menu ⋮"
-                    : "url".equals(m) ? "3 · adresse dans un onglet neuf"
-                    : "home".equals(m) ? "4 · bouton Accueil" : "1 · le « + » du haut"));
+                    : "home".equals(m) ? "3 · bouton Accueil" : "1 · adresse dans un onglet neuf"));
         }
 
     }
