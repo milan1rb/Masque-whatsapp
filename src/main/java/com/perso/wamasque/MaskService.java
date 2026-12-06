@@ -1688,7 +1688,7 @@ public class MaskService extends AccessibilityService {
     /** Le bouton de recherche posé en haut à droite d'Instagram. */
     private Rect igSearchRect() {
         int half = dp(22);
-        int cx = (int) (W * 0.76f), cy = (int) (H * 0.037f);
+        int cx = (int) (W * 0.76f), cy = (int) (H * 0.062f);   // sur la ligne du crayon
         return new Rect(cx - half, cy - half, cx + half, cy + half);
     }
 
