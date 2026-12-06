@@ -55,7 +55,7 @@ public class MaskService extends AccessibilityService {
     private static String lastLogMsg = "";
 
     private static final int COLOR_TEST = 0x88FF0000;
-    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14", "kplus"};
+    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14", "kplus", "igsrch"};
     static final String DEFAULT_COLOR_MS = "#000000";
     static final String DEFAULT_COLOR_FO = "#242526";
     static final String MESSENGER = "com.facebook.orca";
@@ -1111,6 +1111,7 @@ public class MaskService extends AccessibilityService {
             try { return Color.parseColor(own); } catch (Exception ignored) { }
         }
         if (key.equals("ubar")) return ubarBg();
+        if (key.equals("igsrch")) return 0xFF000000;   // fond d'Instagram
         if (key.startsWith("ig")) {
             try {
                 return Color.parseColor(prefs.getString("igcolor", DEFAULT_COLOR_IG).trim());
@@ -1682,6 +1683,29 @@ public class MaskService extends AccessibilityService {
         if (ubarActive < 3) return new Rect(0, b.bottom - h, W, b.bottom);
         // Messages, Gmail et Téléphone : la barre descend jusqu'au bas de l'écran
         return new Rect(0, b.bottom - h, W, H);
+    }
+
+    /** Le bouton de recherche posé en haut à droite d'Instagram. */
+    private Rect igSearchRect() {
+        int half = dp(22);
+        int cx = (int) (W * 0.76f), cy = (int) (H * 0.037f);
+        return new Rect(cx - half, cy - half, cx + half, cy + half);
+    }
+
+    /** Ouvre la recherche d'Instagram. */
+    private void igSearch() {
+        String pkg = igTarget();
+        for (String uri : new String[]{"instagram://explore", "instagram://search"}) {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+            i.setPackage(pkg);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(i);
+                log("Instagram : recherche ouverte (" + uri + ")");
+                return;
+            } catch (Exception ignored) { }
+        }
+        log("Instagram : la recherche n'a pas voulu s'ouvrir");
     }
 
     /** Instagram : l'application DF Instagram si elle est installée, sinon la dernière vue. */
@@ -2435,6 +2459,27 @@ public class MaskService extends AccessibilityService {
         return p;
     }
 
+    private Path phos_search() {
+        Path p = new Path();
+        p.moveTo(229.66f, 218.34f);
+        p.lineTo(179.59f, 168.28f);
+        p.cubicTo(209.74f, 132.09f, 206.08f, 78.58f, 171.30f, 46.82f);
+        p.cubicTo(136.51f, 15.06f, 82.89f, 16.28f, 49.59f, 49.59f);
+        p.cubicTo(16.28f, 82.89f, 15.06f, 136.51f, 46.82f, 171.30f);
+        p.cubicTo(78.58f, 206.08f, 132.09f, 209.74f, 168.28f, 179.59f);
+        p.lineTo(218.34f, 229.66f);
+        p.cubicTo(221.47f, 232.79f, 226.53f, 232.79f, 229.66f, 229.66f);
+        p.cubicTo(232.79f, 226.53f, 232.79f, 221.47f, 229.66f, 218.34f);
+        p.close();
+        p.moveTo(40.00f, 112.00f);
+        p.cubicTo(40.00f, 72.24f, 72.24f, 40.00f, 112.00f, 40.00f);
+        p.cubicTo(151.76f, 40.00f, 184.00f, 72.24f, 184.00f, 112.00f);
+        p.cubicTo(184.00f, 151.76f, 151.76f, 184.00f, 112.00f, 184.00f);
+        p.cubicTo(72.25f, 183.96f, 40.04f, 151.75f, 40.00f, 112.00f);
+        p.close();
+        return p;
+    }
+
     private void drawUnifiedBar(Canvas c, Rect g) {
         int ink = 0xFFE4E6EB;          // icônes inactives
         int inkOn = 0xFFFFFFFF;        // icône active
@@ -3150,6 +3195,7 @@ public class MaskService extends AccessibilityService {
             want.put("ig2", new Rect(0, (int) (H * 0.025f), (int) (W * 0.49f), (int) (H * 0.85f)));
             want.put("ig3", new Rect((int) (W * 0.49f), (int) (H * 0.2f), W, (int) (H * 0.85f)));
         }
+        if (!igChat && prefs.getBoolean("ig_search", true)) want.put("igsrch", igSearchRect());
         igLastWant = new HashMap<>(want);
         showMasks(want, 0);
         schedule(200);
@@ -3352,6 +3398,7 @@ public class MaskService extends AccessibilityService {
             case "fbsvforum": return "Enregistrements · raccourci Forum";
             case "ig1": return "Instagram · Suggestions";
             case "ubar": return "Barre unique";
+            case "igsrch": return "Instagram · Recherche";
             default:
                 if (key.startsWith("fb")) return "Facebook · case " + key.substring(2);
                 if (key.startsWith("fo")) return "Forum · case " + key.substring(2);
@@ -3586,7 +3633,11 @@ public class MaskService extends AccessibilityService {
         {
             {
                 {
-                    if (key.equals("ubar")) drawUnifiedBar(c, g);
+                    if (key.equals("igsrch")) {
+                        iconColor = 0xFFFFFFFF;
+                        fillIcon(c, g, phos_search(), prefs.getInt("igsrch_icon", 24));
+                    }
+                    else if (key.equals("ubar")) drawUnifiedBar(c, g);
                     else if (key.equals("fobar")) drawFakeBar(c, g);
                     else if (key.equals("msbar")) drawMsBar(c, g);
                     else if (key.equals("fbsvforum")) { logoScale = 0.78f; drawForumLogo(c, g); logoScale = 1f; }
@@ -3850,6 +3901,10 @@ public class MaskService extends AccessibilityService {
                 else if (key.equals("fbsvforum")) v.setOnClickListener(x -> openForum());
                 else if (key.equals("msbar")) v.setOnTouchListener((vv, ev) -> {
                     if (ev.getAction() == android.view.MotionEvent.ACTION_UP) msBarTap(ev.getRawX());
+                    return true;
+                });
+                else if (key.equals("igsrch")) v.setOnTouchListener((vv, ev) -> {
+                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) igSearch();
                     return true;
                 });
                 else if (key.equals("ubar")) v.setOnTouchListener((vv, ev) -> {

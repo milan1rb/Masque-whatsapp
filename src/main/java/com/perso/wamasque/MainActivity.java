@@ -187,6 +187,7 @@ public class MainActivity extends Activity {
         title("Instagram");
         help("Les caches se posent sur les écrans à risque. Coche ceux que tu veux garder.");
         check("ig_enabled", "Activer sur Instagram", true);
+        check("ig_search", "Bouton Recherche en haut à droite", true);
         check("ig_home", "Accueil « Pour vous » : haut de l'écran masqué (sauf le cœur et l'avion)", true);
         check("mask_recent", "Page Récent : haut et colonne de droite", true);
         check("mask_menu", "Menu d'une conversation : premier bouton (Profil ou Ajouter)", true);

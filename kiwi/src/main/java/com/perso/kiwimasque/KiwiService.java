@@ -5,12 +5,17 @@ import android.accessibilityservice.GestureDescription;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Path;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Browser;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -20,8 +25,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Une seule mission : quand on touche le « + » en bas à droite d'un groupe d'onglets,
- * créer un nouvel onglet dans ce groupe.
+ * Une seule mission : le « + » en bas à droite de la barre des onglets crée un nouvel
+ * onglet, au lieu de remettre l'onglet courant sur la page d'accueil.
+ *
+ * L'appui est intercepté par une petite fenêtre transparente posée sur le bouton,
+ * pour que le navigateur ne le reçoive pas.
  */
 public class KiwiService extends AccessibilityService {
 
@@ -30,27 +38,27 @@ public class KiwiService extends AccessibilityService {
     static volatile boolean running = false;
     private static final java.util.ArrayDeque<String> JOURNAL = new java.util.ArrayDeque<>();
 
-    /** Noms possibles d'un bouton « nouvel onglet ». */
     private static final String[] NEWTAB = {
             "nouvel onglet", "nouvel onglet dans le groupe", "ajouter un onglet",
             "new tab", "new tab in group", "add tab", "add new tab", "+"};
-
-    /** Noms possibles du menu à trois points. */
     private static final String[] MENU = {
             "plus d'options", "more options", "paramètres et commandes",
             "customize and control", "menu"};
-
     private static final String[] HOME = {"accueil", "page d'accueil", "home", "home page"};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private WindowManager wm;
+    private View shield;              // la fenêtre qui avale l'appui
+    private Rect shieldAt;
     private int screenW, screenH;
     private long lastFire = 0;
+    private long lastScan = 0;
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         running = true;
-        WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         DisplayMetrics dm = new DisplayMetrics();
         wm.getDefaultDisplay().getRealMetrics(dm);
         screenW = dm.widthPixels;
@@ -60,51 +68,118 @@ public class KiwiService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (e.getEventType() != AccessibilityEvent.TYPE_VIEW_CLICKED) return;
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (!prefs.getBoolean("on", true)) return;
-        if (!prefs.getString("pkg", DEFAULT_PKG).equals(String.valueOf(e.getPackageName()))) return;
-
-        AccessibilityNodeInfo src = e.getSource();
-        if (src == null) return;
-        Rect b = new Rect();
-        src.getBoundsInScreen(b);
-        if (b.isEmpty()) return;
-
-        // Le « + » du bas : dans la barre des onglets, près du bord droit, petit.
-        boolean low = b.centerY() > screenH * 0.88f;
-        boolean right = b.centerX() > screenW * 0.75f;
-        boolean small = b.width() < screenW * 0.3f;
-        if (!(low && right && small)) {
-            log("Ignoré : « " + label(src) + " » en " + b.centerX() + "," + b.centerY());
+        if (!prefs.getBoolean("on", true)) { hide(); return; }
+        if (!prefs.getString("pkg", DEFAULT_PKG).equals(String.valueOf(e.getPackageName()))) {
+            // une autre application est devant : on retire la fenêtre
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r == null || !prefs.getString("pkg", DEFAULT_PKG)
+                    .equals(String.valueOf(r.getPackageName()))) {
+                hide();
+            }
             return;
         }
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastFire < 1200) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - lastScan < 200) return;        // on ne cherche pas à chaque frémissement
+        lastScan = now;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) { hide(); return; }
+        Rect plus = findPlus(root);
+        if (plus == null) hide();
+        else show(plus);
+    }
+
+    /** Le « + » de la barre des onglets : en bas, près du bord droit, petit et cliquable. */
+    private Rect findPlus(AccessibilityNodeInfo root) {
+        Rect best = null;
+        for (Node n : nodes(root)) {
+            if (n.r.centerY() < screenH * 0.88f) continue;
+            if (n.r.centerX() < screenW * 0.80f) continue;
+            if (n.r.width() > screenW * 0.25f || n.r.width() < 20) continue;
+            if (!clickable(n.node)) continue;
+            if (best == null || n.r.width() < best.width()) best = new Rect(n.r);
+        }
+        return best;
+    }
+
+    private boolean clickable(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo cur = n;
+        for (int i = 0; i < 3 && cur != null; i++) {
+            if (cur.isClickable()) return true;
+            cur = cur.getParent();
+        }
+        return false;
+    }
+
+    /** Pose la fenêtre transparente sur le bouton. */
+    private void show(Rect r) {
+        if (shield != null && r.equals(shieldAt)) return;
+        try {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    r.width(), r.height(), r.left, r.top,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            if (shield == null) {
+                shield = new View(this);
+                shield.setOnTouchListener((v, ev) -> {
+                    if (ev.getAction() == MotionEvent.ACTION_UP) tapped();
+                    return true;
+                });
+                wm.addView(shield, lp);
+                log("« + » repéré en " + r.centerX() + "," + r.centerY() + " : appui intercepté");
+            } else {
+                wm.updateViewLayout(shield, lp);
+            }
+            shieldAt = new Rect(r);
+        } catch (Exception e) {
+            log("Impossible de poser la fenêtre sur le « + »");
+        }
+    }
+
+    private void hide() {
+        if (shield == null) return;
+        try { wm.removeView(shield); } catch (Exception ignored) { }
+        shield = null;
+        shieldAt = null;
+    }
+
+    /** Le « + » a été touché : on crée l'onglet nous-mêmes. */
+    private void tapped() {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastFire < 900) return;
         lastFire = now;
-
-        int delay = prefs.getInt("delay", 600);
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String how = prefs.getString("mode", "url");
-        log("« + » du bas touché → " + how + ", dans " + delay + " ms");
-        handler.postDelayed(() -> act(how), delay);
+        log("« + » touché → " + how);
+        handler.postDelayed(() -> {
+            switch (how) {
+                case "menu": viaMenu(); break;
+                case "home": viaHome(); break;
+                default: viaUrl(); break;
+            }
+        }, prefs.getInt("delay", 60));
     }
 
-    @Override
-    public void onInterrupt() { }
-
-    @Override
-    public void onDestroy() {
-        running = false;
-        handler.removeCallbacksAndMessages(null);
-        super.onDestroy();
-    }
-
-    /** Crée l'onglet, de la façon choisie dans les réglages. */
-    private void act(String how) {
-        switch (how) {
-            case "menu": viaMenu(); break;
-            case "home": viaHome(); break;
-            default: viaUrl(); break;
+    /** Demander au navigateur d'ouvrir une adresse dans un onglet neuf. */
+    private void viaUrl() {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String url = prefs.getString("url", "").trim();
+        if (url.isEmpty()) { log("Aucune adresse enregistrée : écris-la dans les réglages"); return; }
+        if (!url.startsWith("http")) url = "https://" + url;
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        i.setPackage(prefs.getString("pkg", DEFAULT_PKG));
+        i.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
+        i.putExtra(Browser.EXTRA_APPLICATION_ID, getPackageName());
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            log("Nouvel onglet demandé : " + url);
+        } catch (Exception e) {
+            log("Le navigateur a refusé l'adresse");
         }
     }
 
@@ -114,8 +189,8 @@ public class KiwiService extends AccessibilityService {
         if (root == null) { log("Écran illisible"); return; }
         for (Node n : nodes(root)) {
             if (n.r.centerY() > screenH * 0.22f) continue;
-            if (matches(n.label, MENU) && click(n.node)) {
-                log("Menu ouvert, « Nouvel onglet » dans 500 ms");
+            if (match(n.label, MENU) && click(n.node)) {
+                log("Menu ouvert");
                 handler.postDelayed(this::menuNewTab, 500);
                 return;
             }
@@ -127,31 +202,9 @@ public class KiwiService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
         for (Node n : nodes(root)) {
-            if (matches(n.label, NEWTAB) && click(n.node)) {
-                log("« Nouvel onglet » touché dans le menu");
-                return;
-            }
+            if (match(n.label, NEWTAB) && click(n.node)) { log("« Nouvel onglet » touché"); return; }
         }
         log("« Nouvel onglet » absent du menu");
-    }
-
-    /** Demander au navigateur d'ouvrir une adresse dans un onglet neuf. */
-    private void viaUrl() {
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        String url = prefs.getString("url", "").trim();
-        if (url.isEmpty()) { log("Aucune adresse enregistrée"); return; }
-        if (!url.startsWith("http")) url = "https://" + url;
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-        i.setPackage(prefs.getString("pkg", DEFAULT_PKG));
-        i.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
-        i.putExtra(Browser.EXTRA_APPLICATION_ID, getPackageName());
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(i);
-            log("Adresse ouverte dans un nouvel onglet : " + url);
-        } catch (Exception e) {
-            log("Le navigateur a refusé l'adresse");
-        }
     }
 
     /** Le bouton Accueil : agit sur l'onglet affiché. */
@@ -159,7 +212,7 @@ public class KiwiService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null) {
             for (Node n : nodes(root)) {
-                if (n.r.centerY() < screenH * 0.22f && matches(n.label, HOME) && click(n.node)) {
+                if (n.r.centerY() < screenH * 0.22f && match(n.label, HOME) && click(n.node)) {
                     log("Bouton Accueil touché");
                     return;
                 }
@@ -169,13 +222,22 @@ public class KiwiService extends AccessibilityService {
         log("Accueil introuvable : appui en haut à gauche");
     }
 
+    @Override
+    public void onInterrupt() { }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        handler.removeCallbacksAndMessages(null);
+        hide();
+        super.onDestroy();
+    }
+
     // ---------- Outils ----------
 
-    private boolean matches(String label, String[] list) {
+    private boolean match(String label, String[] list) {
         if (label.isEmpty()) return false;
-        for (String s : list) {
-            if (label.equals(s) || label.startsWith(s)) return true;
-        }
+        for (String s : list) if (label.equals(s) || label.startsWith(s)) return true;
         return false;
     }
 
