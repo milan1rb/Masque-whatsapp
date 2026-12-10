@@ -100,7 +100,8 @@ public class MainActivity extends Activity {
                 + "te la confirme. Tu peux aussi l'écrire ici à la main.");
         text("ext_url", "", "Adresse à ouvrir (par exemple kiwi-extension://…)");
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
-        number("ext_xm", 510, 0, 1000, "Position horizontale (pour mille : 510 = 51 %)");
+        number("ext_left", 430, 0, 1000,
+                "Bord gauche (pour mille : 430 = 43 %) — le bouton s'allonge vers la droite");
         number("ext_y", 50, 0, 200, "Position verticale (dp depuis le haut)");
         check("ext_fill", "S'étendre jusqu'au bout de la barre d'adresse", true);
         number("ext_w", 60, 20, 160, "Largeur si l'extension ci-dessus est décochée (dp)");

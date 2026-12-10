@@ -111,10 +111,9 @@ public class KiwiService extends AccessibilityService {
         if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
         int bw = dp(prefs.getInt("ext_w", 60));
         int bh = dp(prefs.getInt("ext_h", 40));
-        // position en pour mille : 495 = pile entre 49 et 50 %
-        int cx = (int) (screenW * prefs.getInt("ext_xm", 510) / 1000f);
+        // le réglage donne le BORD GAUCHE : le bouton ne s'allonge que vers la droite
+        int left = (int) (screenW * prefs.getInt("ext_left", 430) / 1000f);
         int cy = dp(prefs.getInt("ext_y", 50));
-        int left = cx - bw / 2;
         if (prefs.getBoolean("ext_fill", true) && root != null) {
             // la barre d'adresse est plus longue sur la page d'accueil :
             // le bouton s'étire jusqu'à son bout pour tout recouvrir
