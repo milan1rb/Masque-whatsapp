@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
                 + "un signet, n'importe quelle adresse. Si Android refuse le lien, "
                 + "l'application l'écrit dans la barre d'adresse et valide.");
         check("ext_on", "Afficher le bouton", true);
+        help("Le bouton s'affiche dès que le navigateur choisi est à l'écran, même sans adresse, "
+                + "pour que tu puisses d'abord vérifier sa place.");
         text("ext_url", "", "Adresse à ouvrir (par exemple kiwi-extension://…)");
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
         number("ext_x", 53, 0, 100, "Position horizontale (% de la largeur)");

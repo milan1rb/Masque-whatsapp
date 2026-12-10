@@ -94,10 +94,7 @@ public class KiwiService extends AccessibilityService {
 
     /** Le petit bouton d'extension, posé sur le bord droit de la barre d'adresse. */
     private void showExt(SharedPreferences prefs) {
-        if (!prefs.getBoolean("ext_on", true) || prefs.getString("ext_url", "").trim().isEmpty()) {
-            hideExt();
-            return;
-        }
+        if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
         int size = dp(prefs.getInt("ext_size", 34));
         int cx = (int) (screenW * prefs.getInt("ext_x", 53) / 100f);
         int cy = dp(prefs.getInt("ext_y", 55));
@@ -117,10 +114,13 @@ public class KiwiService extends AccessibilityService {
                     return true;
                 });
                 wm.addView(extBtn, lp);
+                log("Bouton extension posé en " + cx + "," + cy + " (taille " + size + ")");
             } else {
                 wm.updateViewLayout(extBtn, lp);
             }
-        } catch (Exception ignored) { }
+        } catch (Exception e) {
+            log("Bouton extension impossible : " + e);
+        }
     }
 
     private void hideExt() {
@@ -161,7 +161,12 @@ public class KiwiService extends AccessibilityService {
     private void openExtension() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String url = prefs.getString("ext_url", "").trim();
-        if (url.isEmpty()) { log("Extension : aucune adresse enregistrée"); return; }
+        if (url.isEmpty()) {
+            log("Extension : aucune adresse enregistrée");
+            android.widget.Toast.makeText(this,
+                    "Écris l'adresse dans Kiwi Masque", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         i.setPackage(prefs.getString("pkg", DEFAULT_PKG));
         i.putExtra(Browser.EXTRA_CREATE_NEW_TAB, prefs.getBoolean("ext_newtab", true));
