@@ -97,7 +97,8 @@ public class KiwiService extends AccessibilityService {
         if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
         int bw = dp(prefs.getInt("ext_w", 56));
         int bh = dp(prefs.getInt("ext_h", 34));
-        int cx = (int) (screenW * prefs.getInt("ext_x", 56) / 100f);
+        // position en pour mille : 495 = pile entre 49 et 50 %
+        int cx = (int) (screenW * prefs.getInt("ext_xm", 495) / 1000f);
         int cy = dp(prefs.getInt("ext_y", 55));
         try {
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -155,7 +156,8 @@ public class KiwiService extends AccessibilityService {
                         android.graphics.Paint.ANTI_ALIAS_FLAG);
                 pill.setColor(color(prefs.getString("ext_pill", "#2C2F38"), 0xFF2C2F38));
                 capEnd = dp(14);
-                c.drawRoundRect(-h, 0, capEnd, h, h / 2f, h / 2f, pill);
+                float rad = dp(prefs.getInt("ext_cap_r", 17));   // 0 = bord carré
+                c.drawRoundRect(-h, 0, capEnd, h, rad, rad, pill);
             }
 
             // 3. la pièce de puzzle, dans la place qui reste

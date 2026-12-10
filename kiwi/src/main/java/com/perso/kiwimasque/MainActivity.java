@@ -97,11 +97,12 @@ public class MainActivity extends Activity {
                 + "pour que tu puisses d'abord vérifier sa place.");
         text("ext_url", "", "Adresse à ouvrir (par exemple kiwi-extension://…)");
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
-        number("ext_x", 56, 0, 100, "Position horizontale (% de la largeur)");
+        number("ext_xm", 495, 0, 1000, "Position horizontale (pour mille : 495 = 49,5 %)");
         number("ext_y", 55, 0, 200, "Position verticale (dp depuis le haut)");
         number("ext_w", 56, 20, 160, "Largeur (dp)");
         number("ext_h", 34, 16, 80, "Hauteur (dp)");
-        check("ext_cap", "Refermer la barre d'adresse par un bord arrondi", true);
+        check("ext_cap", "Refermer la barre d'adresse", true);
+        number("ext_cap_r", 17, 0, 40, "Arrondi de ce bord (dp) — 0 pour un bord carré");
         text("ext_bg", "#1B1B1D", "Couleur de la barre du haut");
         text("ext_pill", "#2C2F38", "Couleur de la barre d'adresse");
 
