@@ -78,8 +78,10 @@ public class MaskService extends AccessibilityService {
     private int ubarActive = 0;            // 1 = WhatsApp, 2 = Instagram, 0 = autre
     private long ubarTapTime = 0;          // anti-rebond des appuis
     private int coverApp = 0;              // écran de passage : application visée, 0 = rien
-    private long coverAt = 0;              // début du fondu
-    private String coverLastPkg = "";
+    private int coverIcon = 0;             // icône gardée pendant le fondu de sortie
+    private long coverAt = 0;              // début du fondu d'entrée
+    private long coverEndAt = 0;           // début du fondu de sortie, 0 si aucun
+    private int coverLastApp = 0;          // application précédente
     private View coverBlock;               // fenêtre qui retient les appuis pendant le passage
     private final Runnable coverOff = () -> setCover(0);
     private boolean igHome = false;        // Instagram : page d'accueil (« Pour vous »)
@@ -370,9 +372,13 @@ public class MaskService extends AccessibilityService {
             // Messages et Gmail : la barre disparaît dès qu'on écrit
             ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active);
         }
-        if (ubarActive > 0 && !pkg.equals(coverLastPkg)) startCover(ubarActive);
-        if (ubarActive == 0 && coverApp != 0) setCover(0);
-        if (ubarActive > 0 || !pkg.equals("com.android.systemui")) coverLastPkg = pkg;
+        if (ubarActive != coverLastApp) {
+            // changement d'application : on ne pose un voile que s'il n'y en a pas déjà un,
+            // sinon celui de l'appui sur la barre serait remplacé en cours de route
+            if (ubarActive > 0 && coverApp == 0) startCover(ubarActive);
+            if (ubarActive == 0) setCover(0);
+            coverLastApp = ubarActive;
+        }
         if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
         }
@@ -1694,6 +1700,8 @@ public class MaskService extends AccessibilityService {
         if (!prefs.getBoolean("cover_on", true)) return;
         if (coverApp != app) coverAt = SystemClock.uptimeMillis();
         coverApp = app;
+        coverIcon = app;
+        coverEndAt = 0;
         ensureCanvas();
         if (canvas != null) canvas.invalidate();
         blockTouches(true);
@@ -1703,8 +1711,11 @@ public class MaskService extends AccessibilityService {
 
     private void setCover(int app) {
         if (coverApp == app) return;
+        if (app == 0) {
+            coverEndAt = SystemClock.uptimeMillis();   // fondu de sortie
+            blockTouches(false);
+        }
         coverApp = app;
-        if (app == 0) blockTouches(false);
         if (canvas != null) canvas.invalidate();
     }
 
@@ -1730,7 +1741,15 @@ public class MaskService extends AccessibilityService {
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
             View v = new View(this);
-            v.setOnTouchListener((vv, ev) -> true);
+            // l'appui ne passe pas à l'application qui se charge, mais il lève le voile
+            // tout de suite : un deuxième appui est pris en compte normalement
+            v.setOnTouchListener((vv, ev) -> {
+                if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                    handler.removeCallbacks(coverOff);
+                    setCover(0);
+                }
+                return true;
+            });
             wm.addView(v, lp);
             coverBlock = v;
         } catch (Exception ignored) { }
@@ -3722,20 +3741,37 @@ public class MaskService extends AccessibilityService {
 
         @Override
         protected void onDraw(Canvas c) {
+            drawMasks(c);
+            drawCover(c);
+        }
+
+        /** Le voile de passage, par-dessus les caches, avec un fondu des deux côtés. */
+        private void drawCover(Canvas c) {
+            int a;
+            long now = SystemClock.uptimeMillis();
             if (coverApp > 0) {
                 int fade = prefs.getInt("cover_fade", 110);
-                long el = SystemClock.uptimeMillis() - coverAt;
-                int a = fade > 0 && el < fade ? (int) (255L * el / fade) : 255;
-                c.drawColor(a << 24);
-                Rect g = new Rect(W / 2 - dp(40), H / 2 - dp(40), W / 2 + dp(40), H / 2 + dp(40));
-                iconColor = (a << 24) | 0x00E4E6EB;
-                fillIcon(c, g, coverApp == 1 ? phos_wa() : coverApp == 2 ? phos_ig()
-                        : coverApp == 3 ? phos_sms() : coverApp == 4 ? phos_gmail() : phos_phone2(),
-                        prefs.getInt("cover_icon", 44));
-                iconColor = 0xFFFFFFFF;
-                if (a < 255) postInvalidateOnAnimation();
+                long el = now - coverAt;
+                a = fade > 0 && el < fade ? (int) (255L * el / fade) : 255;
+            } else if (coverEndAt > 0) {
+                int fade = prefs.getInt("cover_fade_out", 130);
+                long el = now - coverEndAt;
+                if (fade <= 0 || el >= fade) { coverEndAt = 0; return; }
+                a = (int) (255 - 255L * el / fade);
+            } else {
                 return;
             }
+            c.drawColor(a << 24);
+            Rect g = new Rect(W / 2 - dp(40), H / 2 - dp(40), W / 2 + dp(40), H / 2 + dp(40));
+            iconColor = (a << 24) | 0x00E4E6EB;
+            fillIcon(c, g, coverIcon == 1 ? phos_wa() : coverIcon == 2 ? phos_ig()
+                    : coverIcon == 3 ? phos_sms() : coverIcon == 4 ? phos_gmail() : phos_phone2(),
+                    prefs.getInt("cover_icon", 44));
+            iconColor = 0xFFFFFFFF;
+            if (a < 255 || coverEndAt > 0) postInvalidateOnAnimation();
+        }
+
+        private void drawMasks(Canvas c) {
             for (Map.Entry<String, Rect> e : shown.entrySet()) {
                 if (e.getKey().matches("ig(9|1[0-4])") || e.getKey().equals("kplus")) continue;   // caches invisibles : ils avalent juste l'appui
                 Rect g = maskRect(e.getKey(), e.getValue());
@@ -3996,10 +4032,12 @@ public class MaskService extends AccessibilityService {
         java.util.Collections.sort(shownKeys);
         ensureCanvas();
         if (canvas != null) canvas.set(drawOnDisplay ? want : new HashMap<>());
-        if (coverApp > 0 && !want.isEmpty()) {
-            // les caches sont posés : on lève le voile tout de suite
+        if (coverApp > 0 && coverApp == ubarActive && !want.isEmpty()) {
+            // les caches de l'application visée sont posés : on lève le voile.
+            // La vérification de l'application évite de le lever sur les caches
+            // de celle qu'on vient de quitter, ce qui le faisait clignoter.
             handler.removeCallbacks(coverOff);
-            handler.postDelayed(coverOff, prefs.getInt("cover_min", 80));
+            handler.postDelayed(coverOff, prefs.getInt("cover_min", 60));
         }
         // les fenêtres ci-dessous ne servent qu'à bloquer le toucher : on les met à jour
         // juste après, pour ne pas retarder l'image
