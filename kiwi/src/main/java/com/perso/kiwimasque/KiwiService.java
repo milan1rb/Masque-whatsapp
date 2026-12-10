@@ -109,11 +109,11 @@ public class KiwiService extends AccessibilityService {
     /** Le petit bouton d'extension, posé sur le bord droit de la barre d'adresse. */
     private void showExt(SharedPreferences prefs, AccessibilityNodeInfo root) {
         if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
-        int bw = dp(prefs.getInt("ext_w", 56));
-        int bh = dp(prefs.getInt("ext_h", 34));
+        int bw = dp(prefs.getInt("ext_w", 60));
+        int bh = dp(prefs.getInt("ext_h", 40));
         // position en pour mille : 495 = pile entre 49 et 50 %
-        int cx = (int) (screenW * prefs.getInt("ext_xm", 495) / 1000f);
-        int cy = dp(prefs.getInt("ext_y", 55));
+        int cx = (int) (screenW * prefs.getInt("ext_xm", 510) / 1000f);
+        int cy = dp(prefs.getInt("ext_y", 50));
         int left = cx - bw / 2;
         if (prefs.getBoolean("ext_fill", true) && root != null) {
             // la barre d'adresse est plus longue sur la page d'accueil :
@@ -187,7 +187,7 @@ public class KiwiService extends AccessibilityService {
                         android.graphics.Paint.ANTI_ALIAS_FLAG);
                 pill.setColor(color(prefs.getString("ext_pill", "#2C2F38"), 0xFF2C2F38));
                 capEnd = dp(14);
-                float rad = dp(prefs.getInt("ext_cap_r", 17));   // 0 = bord carré
+                float rad = dp(prefs.getInt("ext_cap_r", 2));   // 0 = bord carré
                 c.drawRoundRect(-h, 0, capEnd, h, rad, rad, pill);
             }
 
