@@ -51,6 +51,7 @@ public class KiwiService extends AccessibilityService {
     private View shield;              // la fenêtre qui avale l'appui
     private Rect shieldAt;
     private ExtButton extBtn;         // le bouton d'extension, à côté du « + » du haut
+    private int extLeft = 0;          // bord gauche du bouton, en pixels
     private boolean longDone = false;
     private final Runnable grabUrl = () -> { longDone = true; captureUrl(0); };
     private int screenW, screenH;
@@ -113,6 +114,7 @@ public class KiwiService extends AccessibilityService {
         int bh = dp(prefs.getInt("ext_h", 40));
         // le réglage donne le BORD GAUCHE : le bouton ne s'allonge que vers la droite
         int left = (int) (screenW * prefs.getInt("ext_left", 430) / 1000f);
+        extLeft = left;
         int cy = dp(prefs.getInt("ext_y", 50));
         if (prefs.getBoolean("ext_fill", true) && root != null) {
             // la barre d'adresse est plus longue sur la page d'accueil :
@@ -190,16 +192,19 @@ public class KiwiService extends AccessibilityService {
                 c.drawRoundRect(-h, 0, capEnd, h, rad, rad, pill);
             }
 
-            // 3. la pièce de puzzle, dans la place qui reste
+            // 3. la pièce de puzzle : sa place est fixée sur l'écran, elle ne bouge pas
+            //    quand le bloc s'allonge vers la droite
             android.graphics.Paint ink = new android.graphics.Paint(
                     android.graphics.Paint.ANTI_ALIAS_FLAG);
             ink.setColor(0xFFE4E6EB);
             ink.setStyle(android.graphics.Paint.Style.FILL);
             Path p = phos_puzzle();
             float s = h * 0.60f / 256f;
+            float iconCx = screenW * prefs.getInt("ext_icon", 530) / 1000f - extLeft;
+            iconCx = Math.max(capEnd + h / 2f, Math.min(w - h / 4f, iconCx));
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setScale(s, s);
-            m.postTranslate((capEnd + w) / 2f - 128 * s, h / 2f - 128 * s);
+            m.postTranslate(iconCx - 128 * s, h / 2f - 128 * s);
             p.transform(m);
             c.drawPath(p, ink);
         }
