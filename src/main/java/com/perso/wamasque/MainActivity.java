@@ -188,6 +188,10 @@ public class MainActivity extends Activity {
         help("Les caches se posent sur les écrans à risque. Coche ceux que tu veux garder.");
         check("ig_enabled", "Activer sur Instagram", true);
         check("ig_search", "Bouton Recherche en haut à droite", true);
+        check("ig_swipe", "Recherche : glissement qui referme le clavier", true);
+        number("ig_field_delay", 550, 100, 3000, "Recherche : attente avant de toucher la barre (ms)");
+        number("ig_swipe_delay", 450, 100, 3000, "Recherche : attente avant le glissement (ms)");
+        number("ig_swipe_dist", 55, 10, 200, "Recherche : longueur du glissement (dp)");
         check("ig_home", "Accueil « Pour vous » : haut de l'écran masqué (sauf le cœur et l'avion)", true);
         check("mask_recent", "Page Récent : haut et colonne de droite", true);
         check("mask_menu", "Menu d'une conversation : premier bouton (Profil ou Ajouter)", true);

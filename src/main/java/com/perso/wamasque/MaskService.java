@@ -1702,38 +1702,85 @@ public class MaskService extends AccessibilityService {
             try {
                 startActivity(i);
                 log("Instagram : recherche ouverte (" + uri + ")");
-                handler.postDelayed(() -> igSearchFocus(0), 800);
+                handler.postDelayed(() -> igSearchFocus(0), prefs.getInt("ig_field_delay", 550));
                 return;
             } catch (Exception ignored) { }
         }
         log("Instagram : la recherche n'a pas voulu s'ouvrir");
     }
 
-    /** Pose le curseur dans le champ de recherche, pour que le clavier s'ouvre tout seul. */
+    /**
+     * Deuxième temps : appuyer sur la barre « Rechercher », en haut de l'écran.
+     * C'est elle qui fait apparaître les comptes récents.
+     */
     private void igSearchFocus(int tries) {
-        if (tries > 5) { log("Recherche : champ de saisie introuvable"); return; }
-        if (imeTop() >= 0) { log("Recherche : clavier ouvert"); return; }
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null && isInsta(root.getPackageName())) {
             List<Item> items = new ArrayList<>();
-            collect(root, 0, items, 600);
+            collect(root, 0, items, 800);
             for (Item it : items) {
                 if (!it.visible || it.r.isEmpty()) continue;
-                if (it.r.centerY() > H * 0.3) continue;
-                String label = (it.text + " " + it.desc).toLowerCase(Locale.ROOT);
-                boolean field = it.node.isEditable()
-                        || label.contains("recherch") || label.contains("search");
-                if (!field) continue;
+                if (it.r.centerY() > H * 0.3 || it.r.height() > dp(90)) continue;
+                String label = (it.text + " " + it.desc + " " + it.id).toLowerCase(Locale.ROOT);
+                if (!it.node.isEditable() && !label.contains("recherch")
+                        && !label.contains("search")) {
+                    continue;
+                }
                 AccessibilityNodeInfo c = clickableNode(it.node);
-                if (c != null) c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                else tapXY(it.r.centerX(), it.r.centerY());
-                it.node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-                log("Recherche : champ touché, le clavier devrait s'ouvrir");
-                handler.postDelayed(() -> igSearchFocus(tries + 1), 600);
+                boolean done = false;
+                try {
+                    done = c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                } catch (Exception ignored) { }
+                if (!done) tapXY(it.r.centerX(), it.r.centerY());
+                log("Recherche : barre touchée " + it.r.toShortString());
+                igSwipeDown();
                 return;
             }
         }
-        handler.postDelayed(() -> igSearchFocus(tries + 1), 500);
+        if (tries >= 4) {
+            // la barre n'a pas été reconnue : on appuie là où elle se trouve d'habitude
+            tapXY(W / 2f, dp(50));
+            log("Recherche : barre non reconnue, appui direct");
+            igSwipeDown();
+            return;
+        }
+        handler.postDelayed(() -> igSearchFocus(tries + 1), 350);
+    }
+
+    /**
+     * Troisième temps : un petit glissement vers le bas. Il referme le clavier
+     * et laisse la liste des comptes récents affichée.
+     */
+    private void igSwipeDown() {
+        if (!prefs.getBoolean("ig_swipe", true)) return;
+        handler.postDelayed(() -> {
+            int dist = dp(prefs.getInt("ig_swipe_dist", 55));
+            int x = W / 2, y0 = (int) (H * 0.32);
+            try {
+                Path move = new Path();
+                move.moveTo(x, y0);
+                move.lineTo(x, y0 + dist);
+                GestureDescription.StrokeDescription s1 =
+                        new GestureDescription.StrokeDescription(move, 0, 260, true);
+                Path hold = new Path();
+                hold.moveTo(x, y0 + dist);
+                hold.lineTo(x, y0 + dist + 1);
+                GestureDescription.StrokeDescription s2 = s1.continueStroke(hold, 0, 160, false);
+                dispatchGesture(new GestureDescription.Builder().addStroke(s1).build(),
+                        new GestureResultCallback() {
+                            @Override public void onCompleted(GestureDescription g) {
+                                dispatchGesture(new GestureDescription.Builder()
+                                        .addStroke(s2).build(), null, null);
+                            }
+                            @Override public void onCancelled(GestureDescription g) {
+                                log("Recherche : glissement annulé par Android");
+                            }
+                        }, null);
+                log("Recherche : glissement vers le bas");
+            } catch (Exception e) {
+                log("Recherche : glissement impossible");
+            }
+        }, prefs.getInt("ig_swipe_delay", 450));
     }
 
     /** Instagram : l'application DF Instagram si elle est installée, sinon la dernière vue. */
