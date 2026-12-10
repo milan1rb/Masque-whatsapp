@@ -96,6 +96,14 @@ public class MainActivity extends Activity {
         hex("ubar_col_phone", "#000000", "Fond sur Téléphone");
         button("Personnaliser la barre dans WhatsApp", v -> openApp("com.whatsapp", "adjust"));
 
+        title("Passage d'une application à l'autre");
+        help("Un fond noir avec l'icône de l'application, le temps que les caches se posent. "
+                + "Il se lève dès qu'ils sont en place, et au plus tard après l'attente ci-dessous.");
+        check("cover_on", "Afficher l'écran de passage", true);
+        number("cover_max", 500, 100, 2000, "Durée maximale (ms)");
+        number("cover_min", 80, 0, 500, "Délai après la pose des caches (ms)");
+        number("cover_icon", 44, 16, 120, "Taille de l'icône (dp)");
+
         title("Réinitialiser");
         button("Effacer toutes les personnalisations", v -> {
             SharedPreferences.Editor ed = prefs.edit();

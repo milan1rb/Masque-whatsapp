@@ -77,6 +77,9 @@ public class MaskService extends AccessibilityService {
     private boolean ubarWaHome = false;    // WhatsApp montre sa liste (barre du bas visible)
     private int ubarActive = 0;            // 1 = WhatsApp, 2 = Instagram, 0 = autre
     private long ubarTapTime = 0;          // anti-rebond des appuis
+    private int coverApp = 0;              // écran de passage : application visée, 0 = rien
+    private String coverLastPkg = "";
+    private final Runnable coverOff = () -> setCover(0);
     private boolean igHome = false;        // Instagram : page d'accueil (« Pour vous »)
     private long phoneTabTime = 0;         // anti-rebond des onglets du Téléphone
     private long lastDumpTime = 0;
@@ -365,6 +368,9 @@ public class MaskService extends AccessibilityService {
             // Messages et Gmail : la barre disparaît dès qu'on écrit
             ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active);
         }
+        if (ubarActive > 0 && !pkg.equals(coverLastPkg)) startCover(ubarActive);
+        if (ubarActive == 0 && coverApp != 0) setCover(0);
+        if (ubarActive > 0 || !pkg.equals("com.android.systemui")) coverLastPkg = pkg;
         if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
         }
@@ -1675,6 +1681,23 @@ public class MaskService extends AccessibilityService {
             }
         } catch (Exception ignored) { }
         return -1;
+    }
+
+    /** Écran de passage : fond noir et icône de l'application, le temps que les caches arrivent. */
+    private void startCover(int app) {
+        if (!prefs.getBoolean("cover_on", true)) return;
+        int max = prefs.getInt("cover_max", 500);
+        coverApp = app;
+        ensureCanvas();
+        if (canvas != null) canvas.invalidate();
+        handler.removeCallbacks(coverOff);
+        handler.postDelayed(coverOff, max);
+    }
+
+    private void setCover(int app) {
+        if (coverApp == app) return;
+        coverApp = app;
+        if (canvas != null) canvas.invalidate();
     }
 
     private Rect ubarRect() {
@@ -3650,8 +3673,11 @@ public class MaskService extends AccessibilityService {
 
         private int shownUbarApp = -1;   // application de la barre au dernier dessin
 
+        private int shownCover = -1;
+
         void set(Map<String, Rect> want) {
-            if (want.equals(shown) && shownUbarApp == ubarActive) return;
+            if (want.equals(shown) && shownUbarApp == ubarActive && shownCover == coverApp) return;
+            shownCover = coverApp;
             shown = new HashMap<>(want);
             shownUbarApp = ubarActive;
             invalidate();
@@ -3659,6 +3685,16 @@ public class MaskService extends AccessibilityService {
 
         @Override
         protected void onDraw(Canvas c) {
+            if (coverApp > 0) {
+                c.drawColor(0xFF000000);
+                Rect g = new Rect(W / 2 - dp(40), H / 2 - dp(40), W / 2 + dp(40), H / 2 + dp(40));
+                iconColor = 0xFFE4E6EB;
+                fillIcon(c, g, coverApp == 1 ? phos_wa() : coverApp == 2 ? phos_ig()
+                        : coverApp == 3 ? phos_sms() : coverApp == 4 ? phos_gmail() : phos_phone2(),
+                        prefs.getInt("cover_icon", 44));
+                iconColor = 0xFFFFFFFF;
+                return;
+            }
             for (Map.Entry<String, Rect> e : shown.entrySet()) {
                 if (e.getKey().matches("ig(9|1[0-4])") || e.getKey().equals("kplus")) continue;   // caches invisibles : ils avalent juste l'appui
                 Rect g = maskRect(e.getKey(), e.getValue());
@@ -3919,6 +3955,11 @@ public class MaskService extends AccessibilityService {
         java.util.Collections.sort(shownKeys);
         ensureCanvas();
         if (canvas != null) canvas.set(drawOnDisplay ? want : new HashMap<>());
+        if (coverApp > 0 && !want.isEmpty()) {
+            // les caches sont posés : on lève le voile tout de suite
+            handler.removeCallbacks(coverOff);
+            handler.postDelayed(coverOff, prefs.getInt("cover_min", 80));
+        }
         // les fenêtres ci-dessous ne servent qu'à bloquer le toucher : on les met à jour
         // juste après, pour ne pas retarder l'image
         final Map<String, Rect> copy = new HashMap<>(want);
