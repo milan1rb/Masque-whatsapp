@@ -50,6 +50,7 @@ public class KiwiService extends AccessibilityService {
     private WindowManager wm;
     private View shield;              // la fenêtre qui avale l'appui
     private Rect shieldAt;
+    private ExtButton extBtn;         // le bouton d'extension, à côté du « + » du haut
     private int screenW, screenH;
     private long lastFire = 0;
     private long lastScan = 0;
@@ -69,13 +70,14 @@ public class KiwiService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (!prefs.getBoolean("on", true)) { hide(); return; }
+        if (!prefs.getBoolean("on", true)) { hide(); hideExt(); return; }
         if (!prefs.getString("pkg", DEFAULT_PKG).equals(String.valueOf(e.getPackageName()))) {
             // une autre application est devant : on retire la fenêtre
             AccessibilityNodeInfo r = getRootInActiveWindow();
             if (r == null || !prefs.getString("pkg", DEFAULT_PKG)
                     .equals(String.valueOf(r.getPackageName()))) {
                 hide();
+                hideExt();
             }
             return;
         }
@@ -87,7 +89,198 @@ public class KiwiService extends AccessibilityService {
         Rect plus = findPlus(root);
         if (plus == null) hide();
         else show(plus);
+        showExt(prefs);
     }
+
+    /** Le petit bouton d'extension, posé sur le bord droit de la barre d'adresse. */
+    private void showExt(SharedPreferences prefs) {
+        if (!prefs.getBoolean("ext_on", true) || prefs.getString("ext_url", "").trim().isEmpty()) {
+            hideExt();
+            return;
+        }
+        int size = dp(prefs.getInt("ext_size", 34));
+        int cx = (int) (screenW * prefs.getInt("ext_x", 53) / 100f);
+        int cy = dp(prefs.getInt("ext_y", 55));
+        try {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    size, size, cx - size / 2, cy - size / 2,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            if (extBtn == null) {
+                extBtn = new ExtButton(this);
+                extBtn.setOnTouchListener((v, ev) -> {
+                    if (ev.getAction() == MotionEvent.ACTION_UP) openExtension();
+                    return true;
+                });
+                wm.addView(extBtn, lp);
+            } else {
+                wm.updateViewLayout(extBtn, lp);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void hideExt() {
+        if (extBtn == null) return;
+        try { wm.removeView(extBtn); } catch (Exception ignored) { }
+        extBtn = null;
+    }
+
+    /** Le bouton : un carré arrondi sombre avec une pièce de puzzle. */
+    private class ExtButton extends View {
+        ExtButton(android.content.Context c) {
+            super(c);
+            setWillNotDraw(false);
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), h = getHeight();
+            android.graphics.Paint bg = new android.graphics.Paint(
+                    android.graphics.Paint.ANTI_ALIAS_FLAG);
+            bg.setColor(0xFF2B2B2E);
+            c.drawRoundRect(0, 0, w, h, w / 2f, w / 2f, bg);
+            android.graphics.Paint ink = new android.graphics.Paint(
+                    android.graphics.Paint.ANTI_ALIAS_FLAG);
+            ink.setColor(0xFFE4E6EB);
+            ink.setStyle(android.graphics.Paint.Style.FILL);
+            Path p = phos_puzzle();
+            float s = w * 0.62f / 256f;
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(s, s);
+            m.postTranslate(w / 2f - 128 * s, h / 2f - 128 * s);
+            p.transform(m);
+            c.drawPath(p, ink);
+        }
+    }
+
+    /** Ouvre l'adresse choisie : par un lien si le navigateur l'accepte, sinon par la barre. */
+    private void openExtension() {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String url = prefs.getString("ext_url", "").trim();
+        if (url.isEmpty()) { log("Extension : aucune adresse enregistrée"); return; }
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        i.setPackage(prefs.getString("pkg", DEFAULT_PKG));
+        i.putExtra(Browser.EXTRA_CREATE_NEW_TAB, prefs.getBoolean("ext_newtab", true));
+        i.putExtra(Browser.EXTRA_APPLICATION_ID, getPackageName());
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            log("Extension ouverte : " + url);
+            return;
+        } catch (Exception ignored) { }
+        // adresse refusée par Android (kiwi-extension://, chrome-extension://…) :
+        // on l'écrit dans la barre d'adresse et on valide
+        log("Extension : lien refusé, passage par la barre d'adresse");
+        typeInOmnibox(url, 0);
+    }
+
+    /** Écrit l'adresse dans la barre du navigateur, puis valide. */
+    private void typeInOmnibox(String url, int tries) {
+        if (tries > 4) { log("Extension : barre d'adresse introuvable"); return; }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root != null) {
+            for (Node n : nodes(root)) {
+                if (n.r.centerY() > screenH * 0.22f) continue;
+                if (!n.node.isEditable()) continue;
+                android.os.Bundle b = new android.os.Bundle();
+                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, url);
+                n.node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                handler.postDelayed(() -> {
+                    AccessibilityNodeInfo r2 = getRootInActiveWindow();
+                    if (r2 == null) return;
+                    for (Node m : nodes(r2)) {
+                        if (!m.node.isEditable()) continue;
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            m.node.performAction(AccessibilityNodeInfo.AccessibilityAction
+                                    .ACTION_IME_ENTER.getId());
+                        }
+                        log("Extension : adresse écrite et validée");
+                        return;
+                    }
+                }, 250);
+                return;
+            }
+            // la barre n'est pas en mode saisie : on la touche d'abord
+            for (Node n : nodes(root)) {
+                if (n.r.centerY() > screenH * 0.22f) continue;
+                String l = n.label;
+                if (l.contains("://") || l.contains(".") || l.contains("adresse")
+                        || l.contains("address") || l.contains("recherch")) {
+                    click(n.node);
+                    handler.postDelayed(() -> typeInOmnibox(url, tries + 1), 350);
+                    return;
+                }
+            }
+        }
+        handler.postDelayed(() -> typeInOmnibox(url, tries + 1), 350);
+    }
+
+    private Path phos_puzzle() {
+        Path p = new Path();
+        p.moveTo(220.27f, 158.54f);
+        p.cubicTo(217.95f, 157.08f, 215.05f, 156.90f, 212.57f, 158.08f);
+        p.cubicTo(204.17f, 162.05f, 194.13f, 159.71f, 188.35f, 152.43f);
+        p.cubicTo(182.57f, 145.15f, 182.57f, 134.85f, 188.35f, 127.57f);
+        p.cubicTo(194.13f, 120.29f, 204.17f, 117.95f, 212.57f, 121.92f);
+        p.cubicTo(215.05f, 123.10f, 217.96f, 122.92f, 220.28f, 121.45f);
+        p.cubicTo(222.60f, 119.99f, 224.00f, 117.43f, 224.00f, 114.69f);
+        p.lineTo(224.00f, 72.00f);
+        p.cubicTo(224.00f, 63.16f, 216.84f, 56.00f, 208.00f, 56.00f);
+        p.lineTo(171.78f, 56.00f);
+        p.cubicTo(171.93f, 54.67f, 172.00f, 53.34f, 172.00f, 52.00f);
+        p.cubicTo(171.99f, 42.06f, 167.88f, 32.57f, 160.64f, 25.76f);
+        p.cubicTo(150.52f, 16.26f, 135.84f, 13.42f, 122.91f, 18.46f);
+        p.cubicTo(109.98f, 23.51f, 101.10f, 35.54f, 100.09f, 49.38f);
+        p.cubicTo(99.94f, 51.59f, 99.98f, 53.80f, 100.23f, 56.00f);
+        p.lineTo(64.00f, 56.00f);
+        p.cubicTo(55.16f, 56.00f, 48.00f, 63.16f, 48.00f, 72.00f);
+        p.lineTo(48.00f, 104.22f);
+        p.cubicTo(46.67f, 104.07f, 45.34f, 104.00f, 44.00f, 104.00f);
+        p.cubicTo(34.06f, 104.02f, 24.57f, 108.13f, 17.76f, 115.36f);
+        p.cubicTo(10.90f, 122.61f, 7.38f, 132.40f, 8.07f, 142.36f);
+        p.cubicTo(9.26f, 160.29f, 23.46f, 174.62f, 41.38f, 175.96f);
+        p.cubicTo(43.59f, 176.12f, 45.80f, 176.07f, 48.00f, 175.82f);
+        p.lineTo(48.00f, 208.00f);
+        p.cubicTo(48.00f, 216.84f, 55.16f, 224.00f, 64.00f, 224.00f);
+        p.lineTo(208.00f, 224.00f);
+        p.cubicTo(216.84f, 224.00f, 224.00f, 216.84f, 224.00f, 208.00f);
+        p.lineTo(224.00f, 165.31f);
+        p.cubicTo(224.00f, 162.56f, 222.59f, 160.01f, 220.27f, 158.54f);
+        p.close();
+        p.moveTo(208.00f, 208.00f);
+        p.lineTo(64.00f, 208.00f);
+        p.lineTo(64.00f, 165.31f);
+        p.cubicTo(64.00f, 162.57f, 62.60f, 160.01f, 60.28f, 158.55f);
+        p.cubicTo(57.96f, 157.08f, 55.05f, 156.90f, 52.57f, 158.08f);
+        p.cubicTo(44.17f, 162.05f, 34.13f, 159.71f, 28.35f, 152.43f);
+        p.cubicTo(22.57f, 145.15f, 22.57f, 134.85f, 28.35f, 127.57f);
+        p.cubicTo(34.13f, 120.29f, 44.17f, 117.95f, 52.57f, 121.92f);
+        p.cubicTo(55.05f, 123.10f, 57.96f, 122.92f, 60.28f, 121.45f);
+        p.cubicTo(62.60f, 119.99f, 64.00f, 117.43f, 64.00f, 114.69f);
+        p.lineTo(64.00f, 72.00f);
+        p.lineTo(110.69f, 72.00f);
+        p.cubicTo(113.43f, 72.00f, 115.99f, 70.60f, 117.45f, 68.28f);
+        p.cubicTo(118.92f, 65.96f, 119.10f, 63.05f, 117.92f, 60.57f);
+        p.cubicTo(113.95f, 52.17f, 116.29f, 42.13f, 123.57f, 36.35f);
+        p.cubicTo(130.85f, 30.57f, 141.15f, 30.57f, 148.43f, 36.35f);
+        p.cubicTo(155.71f, 42.13f, 158.05f, 52.17f, 154.08f, 60.57f);
+        p.cubicTo(152.90f, 63.05f, 153.08f, 65.96f, 154.55f, 68.28f);
+        p.cubicTo(156.01f, 70.60f, 158.57f, 72.00f, 161.31f, 72.00f);
+        p.lineTo(208.00f, 72.00f);
+        p.lineTo(208.00f, 104.23f);
+        p.cubicTo(205.80f, 103.98f, 203.59f, 103.93f, 201.38f, 104.09f);
+        p.cubicTo(182.03f, 105.46f, 167.24f, 121.92f, 167.95f, 141.31f);
+        p.cubicTo(168.65f, 160.70f, 184.60f, 176.04f, 204.00f, 176.00f);
+        p.cubicTo(205.34f, 176.00f, 206.67f, 175.93f, 208.00f, 175.78f);
+        p.close();
+        return p;
+    }
+
+
 
     /** Le « + » de la barre des onglets : en bas, près du bord droit, petit et cliquable. */
     private Rect findPlus(AccessibilityNodeInfo root) {
@@ -138,6 +331,10 @@ public class KiwiService extends AccessibilityService {
         } catch (Exception e) {
             log("Impossible de poser la fenêtre sur le « + »");
         }
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density);
     }
 
     private void hide() {
@@ -230,6 +427,7 @@ public class KiwiService extends AccessibilityService {
         running = false;
         handler.removeCallbacksAndMessages(null);
         hide();
+        hideExt();
         super.onDestroy();
     }
 

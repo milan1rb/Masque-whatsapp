@@ -85,6 +85,19 @@ public class MainActivity extends Activity {
         button("3 · Le bouton Accueil", () -> setMode("home"));
         text("url", "", "Adresse, pour la façon 1");
 
+        title("Bouton extension")
+        ;
+        help("Un petit bouton rond, à côté du « + » du haut, qui recouvre un peu la barre "
+                + "d'adresse. Il ouvre l'adresse que tu écris ici : une page d'extension, "
+                + "un signet, n'importe quelle adresse. Si Android refuse le lien, "
+                + "l'application l'écrit dans la barre d'adresse et valide.");
+        check("ext_on", "Afficher le bouton", true);
+        text("ext_url", "", "Adresse à ouvrir (par exemple kiwi-extension://…)");
+        check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
+        number("ext_x", 53, 0, 100, "Position horizontale (% de la largeur)");
+        number("ext_y", 55, 0, 200, "Position verticale (dp depuis le haut)");
+        number("ext_size", 34, 20, 80, "Taille du bouton (dp)");
+
         title("Réglage");
         number("delay", 600, 0, 3000, "Attente avant d'agir (millisecondes)");
 
