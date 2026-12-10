@@ -95,12 +95,13 @@ public class KiwiService extends AccessibilityService {
     /** Le petit bouton d'extension, posé sur le bord droit de la barre d'adresse. */
     private void showExt(SharedPreferences prefs) {
         if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
-        int size = dp(prefs.getInt("ext_size", 34));
-        int cx = (int) (screenW * prefs.getInt("ext_x", 53) / 100f);
+        int bw = dp(prefs.getInt("ext_w", 56));
+        int bh = dp(prefs.getInt("ext_h", 34));
+        int cx = (int) (screenW * prefs.getInt("ext_x", 56) / 100f);
         int cy = dp(prefs.getInt("ext_y", 55));
         try {
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    size, size, cx - size / 2, cy - size / 2,
+                    bw, bh, cx - bw / 2, cy - bh / 2,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -114,7 +115,7 @@ public class KiwiService extends AccessibilityService {
                     return true;
                 });
                 wm.addView(extBtn, lp);
-                log("Bouton extension posé en " + cx + "," + cy + " (taille " + size + ")");
+                log("Bouton extension posé en " + cx + "," + cy + " (" + bw + "x" + bh + ")");
             } else {
                 wm.updateViewLayout(extBtn, lp);
             }
@@ -138,22 +139,42 @@ public class KiwiService extends AccessibilityService {
 
         @Override
         protected void onDraw(android.graphics.Canvas c) {
+            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
             float w = getWidth(), h = getHeight();
+
+            // 1. le fond de la barre du haut : il recouvre la fin de l'adresse
             android.graphics.Paint bg = new android.graphics.Paint(
                     android.graphics.Paint.ANTI_ALIAS_FLAG);
-            bg.setColor(0xFF2B2B2E);
-            c.drawRoundRect(0, 0, w, h, w / 2f, w / 2f, bg);
+            bg.setColor(color(prefs.getString("ext_bg", "#1B1B1D"), 0xFF1B1B1D));
+            c.drawRect(0, 0, w, h, bg);
+
+            // 2. on referme la pilule d'adresse par un bord arrondi
+            float capEnd = 0;
+            if (prefs.getBoolean("ext_cap", true)) {
+                android.graphics.Paint pill = new android.graphics.Paint(
+                        android.graphics.Paint.ANTI_ALIAS_FLAG);
+                pill.setColor(color(prefs.getString("ext_pill", "#2C2F38"), 0xFF2C2F38));
+                capEnd = dp(14);
+                c.drawRoundRect(-h, 0, capEnd, h, h / 2f, h / 2f, pill);
+            }
+
+            // 3. la pièce de puzzle, dans la place qui reste
             android.graphics.Paint ink = new android.graphics.Paint(
                     android.graphics.Paint.ANTI_ALIAS_FLAG);
             ink.setColor(0xFFE4E6EB);
             ink.setStyle(android.graphics.Paint.Style.FILL);
             Path p = phos_puzzle();
-            float s = w * 0.62f / 256f;
+            float s = h * 0.60f / 256f;
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setScale(s, s);
-            m.postTranslate(w / 2f - 128 * s, h / 2f - 128 * s);
+            m.postTranslate((capEnd + w) / 2f - 128 * s, h / 2f - 128 * s);
             p.transform(m);
             c.drawPath(p, ink);
+        }
+
+        private int color(String hex, int fallback) {
+            try { return android.graphics.Color.parseColor(hex.trim()); }
+            catch (Exception e) { return fallback; }
         }
     }
 

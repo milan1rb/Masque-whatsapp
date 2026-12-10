@@ -87,18 +87,23 @@ public class MainActivity extends Activity {
 
         title("Bouton extension")
         ;
-        help("Un petit bouton rond, à côté du « + » du haut, qui recouvre un peu la barre "
-                + "d'adresse. Il ouvre l'adresse que tu écris ici : une page d'extension, "
-                + "un signet, n'importe quelle adresse. Si Android refuse le lien, "
-                + "l'application l'écrit dans la barre d'adresse et valide.");
+        help("Un bouton posé sur la fin de la barre d'adresse, à gauche du « + ». Il prend la "
+                + "couleur de la barre du haut et referme la pilule d'adresse par un bord "
+                + "arrondi, pour que ça paraisse normal. Il ouvre l'adresse que tu écris ici : "
+                + "page d'extension, signet, n'importe quelle adresse. Si Android refuse le "
+                + "lien, l'application l'écrit dans la barre d'adresse et valide.");
         check("ext_on", "Afficher le bouton", true);
         help("Le bouton s'affiche dès que le navigateur choisi est à l'écran, même sans adresse, "
                 + "pour que tu puisses d'abord vérifier sa place.");
         text("ext_url", "", "Adresse à ouvrir (par exemple kiwi-extension://…)");
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
-        number("ext_x", 53, 0, 100, "Position horizontale (% de la largeur)");
+        number("ext_x", 56, 0, 100, "Position horizontale (% de la largeur)");
         number("ext_y", 55, 0, 200, "Position verticale (dp depuis le haut)");
-        number("ext_size", 34, 20, 80, "Taille du bouton (dp)");
+        number("ext_w", 56, 20, 160, "Largeur (dp)");
+        number("ext_h", 34, 16, 80, "Hauteur (dp)");
+        check("ext_cap", "Refermer la barre d'adresse par un bord arrondi", true);
+        text("ext_bg", "#1B1B1D", "Couleur de la barre du haut");
+        text("ext_pill", "#2C2F38", "Couleur de la barre d'adresse");
 
         title("Réglage");
         number("delay", 600, 0, 3000, "Attente avant d'agir (millisecondes)");
