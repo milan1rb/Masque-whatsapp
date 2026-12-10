@@ -78,7 +78,9 @@ public class MaskService extends AccessibilityService {
     private int ubarActive = 0;            // 1 = WhatsApp, 2 = Instagram, 0 = autre
     private long ubarTapTime = 0;          // anti-rebond des appuis
     private int coverApp = 0;              // écran de passage : application visée, 0 = rien
+    private long coverAt = 0;              // début du fondu
     private String coverLastPkg = "";
+    private View coverBlock;               // fenêtre qui retient les appuis pendant le passage
     private final Runnable coverOff = () -> setCover(0);
     private boolean igHome = false;        // Instagram : page d'accueil (« Pour vous »)
     private long phoneTabTime = 0;         // anti-rebond des onglets du Téléphone
@@ -1685,11 +1687,16 @@ public class MaskService extends AccessibilityService {
 
     /** Écran de passage : fond noir et icône de l'application, le temps que les caches arrivent. */
     private void startCover(int app) {
+        startCover(app, prefs.getInt("cover_max", 500));
+    }
+
+    private void startCover(int app, int max) {
         if (!prefs.getBoolean("cover_on", true)) return;
-        int max = prefs.getInt("cover_max", 500);
+        if (coverApp != app) coverAt = SystemClock.uptimeMillis();
         coverApp = app;
         ensureCanvas();
         if (canvas != null) canvas.invalidate();
+        blockTouches(true);
         handler.removeCallbacks(coverOff);
         handler.postDelayed(coverOff, max);
     }
@@ -1697,7 +1704,36 @@ public class MaskService extends AccessibilityService {
     private void setCover(int app) {
         if (coverApp == app) return;
         coverApp = app;
+        if (app == 0) blockTouches(false);
         if (canvas != null) canvas.invalidate();
+    }
+
+    /** Pendant le passage, les appuis ne doivent pas tomber dans l'application qui s'ouvre. */
+    private void blockTouches(boolean on) {
+        if (wm == null) return;
+        if (!on || !prefs.getBoolean("cover_block", true)) {
+            if (coverBlock != null) {
+                try { wm.removeView(coverBlock); } catch (Exception ignored) { }
+                coverBlock = null;
+            }
+            return;
+        }
+        if (coverBlock != null) return;
+        try {
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            View v = new View(this);
+            v.setOnTouchListener((vv, ev) -> true);
+            wm.addView(v, lp);
+            coverBlock = v;
+        } catch (Exception ignored) { }
     }
 
     private Rect ubarRect() {
@@ -1821,6 +1857,7 @@ public class MaskService extends AccessibilityService {
         if (now - ubarTapTime < 500) return;
         ubarTapTime = now;
         int slot = Math.max(1, Math.min(5, (int) (fx / (W / 5f)) + 1));
+        if (slot != ubarActive) startCover(slot, prefs.getInt("cover_max_tap", 1500));
         switch (slot) {
             case 1: ubarWhatsApp(); break;
             case 2: ubarInstagram(); break;
@@ -3686,13 +3723,17 @@ public class MaskService extends AccessibilityService {
         @Override
         protected void onDraw(Canvas c) {
             if (coverApp > 0) {
-                c.drawColor(0xFF000000);
+                int fade = prefs.getInt("cover_fade", 110);
+                long el = SystemClock.uptimeMillis() - coverAt;
+                int a = fade > 0 && el < fade ? (int) (255L * el / fade) : 255;
+                c.drawColor(a << 24);
                 Rect g = new Rect(W / 2 - dp(40), H / 2 - dp(40), W / 2 + dp(40), H / 2 + dp(40));
-                iconColor = 0xFFE4E6EB;
+                iconColor = (a << 24) | 0x00E4E6EB;
                 fillIcon(c, g, coverApp == 1 ? phos_wa() : coverApp == 2 ? phos_ig()
                         : coverApp == 3 ? phos_sms() : coverApp == 4 ? phos_gmail() : phos_phone2(),
                         prefs.getInt("cover_icon", 44));
                 iconColor = 0xFFFFFFFF;
+                if (a < 255) postInvalidateOnAnimation();
                 return;
             }
             for (Map.Entry<String, Rect> e : shown.entrySet()) {

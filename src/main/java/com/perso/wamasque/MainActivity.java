@@ -100,7 +100,10 @@ public class MainActivity extends Activity {
         help("Un fond noir avec l'icône de l'application, le temps que les caches se posent. "
                 + "Il se lève dès qu'ils sont en place, et au plus tard après l'attente ci-dessous.");
         check("cover_on", "Afficher l'écran de passage", true);
-        number("cover_max", 500, 100, 2000, "Durée maximale (ms)");
+        check("cover_block", "Retenir les appuis pendant le passage", true);
+        number("cover_max", 500, 100, 2000, "Durée maximale, en arrivant dans une application (ms)");
+        number("cover_max_tap", 1500, 200, 5000, "Durée maximale, après un appui sur la barre (ms)");
+        number("cover_fade", 110, 0, 600, "Fondu à l'apparition (ms)");
         number("cover_min", 80, 0, 500, "Délai après la pose des caches (ms)");
         number("cover_icon", 44, 16, 120, "Taille de l'icône (dp)");
 
