@@ -51,6 +51,8 @@ public class KiwiService extends AccessibilityService {
     private View shield;              // la fenêtre qui avale l'appui
     private Rect shieldAt;
     private ExtButton extBtn;         // le bouton d'extension, à côté du « + » du haut
+    private boolean longDone = false;
+    private final Runnable grabUrl = () -> { longDone = true; captureUrl(0); };
     private int screenW, screenH;
     private long lastFire = 0;
     private long lastScan = 0;
@@ -89,20 +91,42 @@ public class KiwiService extends AccessibilityService {
         Rect plus = findPlus(root);
         if (plus == null) hide();
         else show(plus);
-        showExt(prefs);
+        showExt(prefs, root);
+    }
+
+    /** La barre d'adresse : l'élément large de la rangée du haut. Sa longueur change selon la page. */
+    private Rect findOmnibox(AccessibilityNodeInfo root) {
+        Rect best = null;
+        for (Node n : nodes(root)) {
+            if (n.r.centerY() > screenH * 0.12f) continue;
+            if (n.r.width() < screenW * 0.25f || n.r.width() > screenW * 0.85f) continue;
+            if (!n.node.isEditable() && !clickable(n.node)) continue;
+            if (best == null || n.r.width() > best.width()) best = new Rect(n.r);
+        }
+        return best;
     }
 
     /** Le petit bouton d'extension, posé sur le bord droit de la barre d'adresse. */
-    private void showExt(SharedPreferences prefs) {
+    private void showExt(SharedPreferences prefs, AccessibilityNodeInfo root) {
         if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
         int bw = dp(prefs.getInt("ext_w", 56));
         int bh = dp(prefs.getInt("ext_h", 34));
         // position en pour mille : 495 = pile entre 49 et 50 %
         int cx = (int) (screenW * prefs.getInt("ext_xm", 495) / 1000f);
         int cy = dp(prefs.getInt("ext_y", 55));
+        int left = cx - bw / 2;
+        if (prefs.getBoolean("ext_fill", true) && root != null) {
+            // la barre d'adresse est plus longue sur la page d'accueil :
+            // le bouton s'étire jusqu'à son bout pour tout recouvrir
+            Rect bar = findOmnibox(root);
+            if (bar != null) {
+                int end = Math.min(bar.right, (int) (screenW * 0.80f));
+                if (end > left + dp(24)) bw = end - left;
+            }
+        }
         try {
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    bw, bh, cx - bw / 2, cy - bh / 2,
+                    bw, bh, left, cy - bh / 2,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -112,11 +136,18 @@ public class KiwiService extends AccessibilityService {
             if (extBtn == null) {
                 extBtn = new ExtButton(this);
                 extBtn.setOnTouchListener((v, ev) -> {
-                    if (ev.getAction() == MotionEvent.ACTION_UP) openExtension();
+                    if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+                        longDone = false;
+                        handler.postDelayed(grabUrl, 600);      // appui long : mémoriser l'adresse
+                    } else if (ev.getAction() == MotionEvent.ACTION_UP
+                            || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+                        handler.removeCallbacks(grabUrl);
+                        if (!longDone && ev.getAction() == MotionEvent.ACTION_UP) openExtension();
+                    }
                     return true;
                 });
                 wm.addView(extBtn, lp);
-                log("Bouton extension posé en " + cx + "," + cy + " (" + bw + "x" + bh + ")");
+                log("Bouton extension posé en " + left + "," + cy + " (" + bw + "x" + bh + ")");
             } else {
                 wm.updateViewLayout(extBtn, lp);
             }
@@ -204,6 +235,40 @@ public class KiwiService extends AccessibilityService {
         // on l'écrit dans la barre d'adresse et on valide
         log("Extension : lien refusé, passage par la barre d'adresse");
         typeInOmnibox(url, 0);
+    }
+
+    /**
+     * Appui long : retenir l'adresse de la page affichée. La barre montre une adresse
+     * raccourcie, alors on la touche d'abord : une fois ouverte, elle contient l'adresse
+     * entière.
+     */
+    private void captureUrl(int step) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) { toast("Page illisible"); return; }
+        if (step == 0) {
+            Rect bar = findOmnibox(root);
+            if (bar == null) { toast("Barre d'adresse introuvable"); return; }
+            for (Node n : nodes(root)) {
+                if (n.r.equals(bar)) { click(n.node); break; }
+            }
+            handler.postDelayed(() -> captureUrl(1), 450);
+            return;
+        }
+        for (Node n : nodes(root)) {
+            if (!n.node.isEditable() || n.node.getText() == null) continue;
+            String url = n.node.getText().toString().trim();
+            if (url.isEmpty()) continue;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("ext_url", url).apply();
+            log("Adresse retenue : " + url);
+            toast("Retenu : " + url);
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            return;
+        }
+        toast("Adresse illisible");
+    }
+
+    private void toast(String s) {
+        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show();
     }
 
     /** Écrit l'adresse dans la barre du navigateur, puis valide. */

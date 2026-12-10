@@ -95,11 +95,15 @@ public class MainActivity extends Activity {
         check("ext_on", "Afficher le bouton", true);
         help("Le bouton s'affiche dès que le navigateur choisi est à l'écran, même sans adresse, "
                 + "pour que tu puisses d'abord vérifier sa place.");
+        help("Le plus simple : ouvre la page de ton extension dans le navigateur, puis fais un "
+                + "APPUI LONG sur le bouton. L'adresse est retenue toute seule, et un message "
+                + "te la confirme. Tu peux aussi l'écrire ici à la main.");
         text("ext_url", "", "Adresse à ouvrir (par exemple kiwi-extension://…)");
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
         number("ext_xm", 495, 0, 1000, "Position horizontale (pour mille : 495 = 49,5 %)");
         number("ext_y", 55, 0, 200, "Position verticale (dp depuis le haut)");
-        number("ext_w", 56, 20, 160, "Largeur (dp)");
+        check("ext_fill", "S'étendre jusqu'au bout de la barre d'adresse", true);
+        number("ext_w", 56, 20, 160, "Largeur si l'extension ci-dessus est décochée (dp)");
         number("ext_h", 34, 16, 80, "Hauteur (dp)");
         check("ext_cap", "Refermer la barre d'adresse", true);
         number("ext_cap_r", 17, 0, 40, "Arrondi de ce bord (dp) — 0 pour un bord carré");
