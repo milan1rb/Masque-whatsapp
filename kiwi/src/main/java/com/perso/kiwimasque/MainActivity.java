@@ -93,23 +93,19 @@ public class MainActivity extends Activity {
                 + "page d'extension, signet, n'importe quelle adresse. Si Android refuse le "
                 + "lien, l'application l'écrit dans la barre d'adresse et valide.");
         check("ext_on", "Afficher le bouton", true);
-        help("Le bouton s'affiche dès que le navigateur choisi est à l'écran, même sans adresse, "
-                + "pour que tu puisses d'abord vérifier sa place.");
-        help("Le plus simple : ouvre la page de ton extension dans le navigateur, puis fais un "
-                + "APPUI LONG sur le bouton. L'adresse est retenue toute seule, et un message "
-                + "te la confirme. Tu peux aussi l'écrire ici à la main.");
-        text("ext_url", "", "Adresse à ouvrir (par exemple kiwi-extension://…)");
+        help("Ouvre la page de ton extension dans le navigateur, puis fais un APPUI LONG "
+                + "sur le bouton : l'adresse est retenue toute seule. Un appui normal l'ouvre.");
+        text("ext_url", "", "Adresse à ouvrir");
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
-        number("ext_left", 430, 0, 1000,
-                "Bord gauche du cache (pour mille) — seul le côté droit s'allonge");
-        number("ext_icon", 530, 0, 1000,
-                "Place de l'icône (pour mille) — fixe, elle ne suit pas l'allongement");
-        number("ext_y", 50, 0, 200, "Position verticale (dp depuis le haut)");
-        check("ext_fill", "S'étendre jusqu'au bout de la barre d'adresse", true);
-        number("ext_w", 60, 20, 160, "Largeur si l'extension ci-dessus est décochée (dp)");
+
+        number("ext_left", 430, 0, 1000, "Gauche ou droite (pour mille de la largeur)");
+        number("ext_y", 50, 0, 200, "Haut ou bas (dp depuis le haut)");
+        number("ext_w", 60, 20, 200, "Largeur du bouton (dp)");
         number("ext_h", 40, 16, 80, "Hauteur (dp)");
-        check("ext_cap", "Refermer la barre d'adresse", true);
-        number("ext_cap_r", 2, 0, 40, "Arrondi de ce bord (dp) — 0 pour un bord carré");
+        number("ext_right", 0, 0, 400, "+ rallonge vers la droite (dp) — cache seulement");
+
+        check("ext_cap", "Refermer la barre d'adresse à gauche", true);
+        number("ext_cap_r", 2, 0, 40, "Arrondi de ce bord (dp)");
         text("ext_bg", "#1B1B1D", "Couleur de la barre du haut");
         text("ext_pill", "#2C2F38", "Couleur de la barre d'adresse");
 

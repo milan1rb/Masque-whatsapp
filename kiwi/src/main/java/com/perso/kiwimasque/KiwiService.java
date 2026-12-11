@@ -51,7 +51,6 @@ public class KiwiService extends AccessibilityService {
     private View shield;              // la fenêtre qui avale l'appui
     private Rect shieldAt;
     private ExtButton extBtn;         // le bouton d'extension, à côté du « + » du haut
-    private int extLeft = 0;          // bord gauche du bouton, en pixels
     private boolean longDone = false;
     private final Runnable grabUrl = () -> { longDone = true; captureUrl(0); };
     private int screenW, screenH;
@@ -107,27 +106,17 @@ public class KiwiService extends AccessibilityService {
         return best;
     }
 
-    /** Le petit bouton d'extension, posé sur le bord droit de la barre d'adresse. */
+    /** Le bouton d'extension, posé sur la barre d'adresse. */
     private void showExt(SharedPreferences prefs, AccessibilityNodeInfo root) {
         if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
-        int bw = dp(prefs.getInt("ext_w", 60));
+        int bw = dp(prefs.getInt("ext_w", 60));            // le bouton lui-même
+        int more = dp(prefs.getInt("ext_right", 0));       // la rallonge, vers la droite
         int bh = dp(prefs.getInt("ext_h", 40));
-        // le réglage donne le BORD GAUCHE : le bouton ne s'allonge que vers la droite
         int left = (int) (screenW * prefs.getInt("ext_left", 430) / 1000f);
-        extLeft = left;
         int cy = dp(prefs.getInt("ext_y", 50));
-        if (prefs.getBoolean("ext_fill", true) && root != null) {
-            // la barre d'adresse est plus longue sur la page d'accueil :
-            // le bouton s'étire jusqu'à son bout pour tout recouvrir
-            Rect bar = findOmnibox(root);
-            if (bar != null) {
-                int end = Math.min(bar.right, (int) (screenW * 0.80f));
-                if (end > left + dp(24)) bw = end - left;
-            }
-        }
         try {
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    bw, bh, left, cy - bh / 2,
+                    bw + more, bh, left, cy - bh / 2,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -148,12 +137,12 @@ public class KiwiService extends AccessibilityService {
                     return true;
                 });
                 wm.addView(extBtn, lp);
-                log("Bouton extension posé en " + left + "," + cy + " (" + bw + "x" + bh + ")");
+                log("Bouton posé en " + left + "," + cy + " (" + (bw + more) + "x" + bh + ")");
             } else {
                 wm.updateViewLayout(extBtn, lp);
             }
         } catch (Exception e) {
-            log("Bouton extension impossible : " + e);
+            log("Bouton impossible : " + e);
         }
     }
 
@@ -163,7 +152,7 @@ public class KiwiService extends AccessibilityService {
         extBtn = null;
     }
 
-    /** Le bouton : un carré arrondi sombre avec une pièce de puzzle. */
+    /** Le bouton : le fond de la barre du haut, un bord pour refermer l'adresse, et l'icône. */
     private class ExtButton extends View {
         ExtButton(android.content.Context c) {
             super(c);
@@ -174,37 +163,33 @@ public class KiwiService extends AccessibilityService {
         protected void onDraw(android.graphics.Canvas c) {
             SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
             float w = getWidth(), h = getHeight();
+            float bw = dp(prefs.getInt("ext_w", 60));     // la partie « bouton », sans la rallonge
 
-            // 1. le fond de la barre du haut : il recouvre la fin de l'adresse
+            // 1. le fond de la barre du haut, sur toute la largeur, rallonge comprise
             android.graphics.Paint bg = new android.graphics.Paint(
                     android.graphics.Paint.ANTI_ALIAS_FLAG);
             bg.setColor(color(prefs.getString("ext_bg", "#1B1B1D"), 0xFF1B1B1D));
             c.drawRect(0, 0, w, h, bg);
 
-            // 2. on referme la pilule d'adresse par un bord arrondi
-            float capEnd = 0;
+            // 2. on referme la barre d'adresse à gauche
             if (prefs.getBoolean("ext_cap", true)) {
                 android.graphics.Paint pill = new android.graphics.Paint(
                         android.graphics.Paint.ANTI_ALIAS_FLAG);
                 pill.setColor(color(prefs.getString("ext_pill", "#2C2F38"), 0xFF2C2F38));
-                capEnd = dp(14);
-                float rad = dp(prefs.getInt("ext_cap_r", 2));   // 0 = bord carré
-                c.drawRoundRect(-h, 0, capEnd, h, rad, rad, pill);
+                float rad = dp(prefs.getInt("ext_cap_r", 2));
+                c.drawRoundRect(-h, 0, dp(6), h, rad, rad, pill);
             }
 
-            // 3. la pièce de puzzle : sa place est fixée sur l'écran, elle ne bouge pas
-            //    quand le bloc s'allonge vers la droite
+            // 3. l'icône, au milieu du bouton : la rallonge ne la déplace pas
             android.graphics.Paint ink = new android.graphics.Paint(
                     android.graphics.Paint.ANTI_ALIAS_FLAG);
             ink.setColor(0xFFE4E6EB);
             ink.setStyle(android.graphics.Paint.Style.FILL);
             Path p = phos_puzzle();
-            float s = h * 0.60f / 256f;
-            float iconCx = screenW * prefs.getInt("ext_icon", 530) / 1000f - extLeft;
-            iconCx = Math.max(capEnd + h / 2f, Math.min(w - h / 4f, iconCx));
+            float s = h * 0.55f / 256f;
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setScale(s, s);
-            m.postTranslate(iconCx - 128 * s, h / 2f - 128 * s);
+            m.postTranslate(bw / 2f - 128 * s, h / 2f - 128 * s);
             p.transform(m);
             c.drawPath(p, ink);
         }
