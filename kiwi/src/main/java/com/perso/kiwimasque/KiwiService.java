@@ -114,6 +114,13 @@ public class KiwiService extends AccessibilityService {
         int bh = dp(prefs.getInt("ext_h", 40));
         int left = (int) (screenW * prefs.getInt("ext_left", 430) / 1000f);
         int cy = dp(prefs.getInt("ext_y", 50));
+        if (more > 0 && prefs.getBoolean("ext_auto", true) && root != null) {
+            // la rallonge ne sert que sur l'accueil, où la barre d'adresse est plus longue :
+            // ailleurs elle se réduit à ce qui dépasse réellement du bouton, souvent rien
+            Rect bar = findOmnibox(root);
+            int need = bar == null ? 0 : bar.right - (left + bw);
+            more = Math.max(0, Math.min(more, need));
+        }
         try {
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     bw + more, bh, left, cy - bh / 2,
