@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
         number("ext_h", 40, 16, 80, "Hauteur (dp)");
         number("ext_right", 0, 0, 400, "+ rallonge vers la droite (dp) — cache seulement");
         check("ext_auto", "Rallonge seulement si la barre d'adresse dépasse (accueil)", true);
+        check("ext_hide_typing", "Cacher le bouton pendant la saisie dans la barre", true);
 
         check("ext_cap", "Refermer la barre d'adresse à gauche", true);
         number("ext_cap_r", 2, 0, 40, "Arrondi de ce bord (dp)");

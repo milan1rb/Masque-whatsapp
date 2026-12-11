@@ -94,6 +94,24 @@ public class KiwiService extends AccessibilityService {
         showExt(prefs, root);
     }
 
+    /** Es-tu en train d'écrire ? Clavier ouvert, ou champ de saisie en haut qui a le curseur. */
+    private boolean typing(AccessibilityNodeInfo root) {
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() == android.view.accessibility.AccessibilityWindowInfo
+                        .TYPE_INPUT_METHOD) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) { }
+        if (root == null) return false;
+        for (Node n : nodes(root)) {
+            if (n.r.centerY() > screenH * 0.25f) continue;
+            if (n.node.isEditable() && n.node.isFocused()) return true;
+        }
+        return false;
+    }
+
     /** La barre d'adresse : l'élément large de la rangée du haut. Sa longueur change selon la page. */
     private Rect findOmnibox(AccessibilityNodeInfo root) {
         Rect best = null;
@@ -109,6 +127,8 @@ public class KiwiService extends AccessibilityService {
     /** Le bouton d'extension, posé sur la barre d'adresse. */
     private void showExt(SharedPreferences prefs, AccessibilityNodeInfo root) {
         if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
+        // pendant la saisie dans la barre d'adresse, le bouton doit s'effacer
+        if (prefs.getBoolean("ext_hide_typing", true) && typing(root)) { hideExt(); return; }
         int bw = dp(prefs.getInt("ext_w", 60));            // le bouton lui-même
         int more = dp(prefs.getInt("ext_right", 0));       // la rallonge, vers la droite
         int bh = dp(prefs.getInt("ext_h", 40));
@@ -118,7 +138,8 @@ public class KiwiService extends AccessibilityService {
             // la rallonge ne sert que sur l'accueil, où la barre d'adresse est plus longue :
             // ailleurs elle se réduit à ce qui dépasse réellement du bouton, souvent rien
             Rect bar = findOmnibox(root);
-            int need = bar == null ? 0 : bar.right - (left + bw);
+            // quelques pixels de plus : le bord arrondi de la barre dépasse de ses limites
+            int need = bar == null ? 0 : bar.right - (left + bw) + dp(8);
             more = Math.max(0, Math.min(more, need));
         }
         try {
