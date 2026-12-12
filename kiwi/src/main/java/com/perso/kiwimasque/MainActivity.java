@@ -99,15 +99,18 @@ public class MainActivity extends Activity {
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
 
         number("ext_left", 430, 0, 1000, "Gauche ou droite (pour mille de la largeur)");
-        number("ext_y", 50, 0, 200, "Haut ou bas (dp depuis le haut)");
+        number("ext_y", 49, 0, 200, "Haut ou bas (dp depuis le haut)");
         number("ext_w", 60, 20, 200, "Largeur du bouton (dp)");
-        number("ext_h", 40, 16, 80, "Hauteur (dp)");
-        number("ext_right", 0, 0, 400, "+ rallonge vers la droite (dp) — cache seulement");
+        number("ext_h", 41, 16, 80, "Hauteur (dp)");
+        number("ext_right", 200, 0, 400, "+ rallonge vers la droite (dp) — cache seulement");
         check("ext_auto", "Rallonge seulement si la barre d'adresse dépasse (accueil)", true);
         check("ext_hide_typing", "Cacher le bouton pendant la saisie dans la barre", true);
+        help("Le bouton ne s'affiche que si la barre d'adresse est visible sur sa rangée. "
+                + "Il reste donc absent de la gestion des onglets, des vidéos en plein écran "
+                + "et des pages où la barre est masquée.");
 
         check("ext_cap", "Refermer la barre d'adresse à gauche", true);
-        number("ext_cap_r", 2, 0, 40, "Arrondi de ce bord (dp)");
+        number("ext_cap_r", 10, 0, 40, "Arrondi de ce bord (dp)");
         text("ext_bg", "#1B1B1D", "Couleur de la barre du haut");
         text("ext_pill", "#2C2F38", "Couleur de la barre d'adresse");
 

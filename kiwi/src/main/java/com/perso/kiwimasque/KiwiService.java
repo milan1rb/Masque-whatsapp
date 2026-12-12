@@ -114,11 +114,17 @@ public class KiwiService extends AccessibilityService {
 
     /** La barre d'adresse : l'élément large de la rangée du haut. Sa longueur change selon la page. */
     private Rect findOmnibox(AccessibilityNodeInfo root) {
+        if (root == null) return null;
+        int row = dp(getSharedPreferences(PREFS, MODE_PRIVATE).getInt("ext_y", 49));
+        int tol = dp(24);
         Rect best = null;
         for (Node n : nodes(root)) {
-            if (n.r.centerY() > screenH * 0.12f) continue;
+            // elle est sur la rangée du bouton, à vingt-quatre points près
+            if (Math.abs(n.r.centerY() - row) > tol) continue;
             if (n.r.width() < screenW * 0.25f || n.r.width() > screenW * 0.85f) continue;
             if (!n.node.isEditable() && !clickable(n.node)) continue;
+            // une vraie barre d'adresse porte du texte : une adresse ou une invite
+            if (!n.node.isEditable() && n.label.isEmpty()) continue;
             if (best == null || n.r.width() > best.width()) best = new Rect(n.r);
         }
         return best;
@@ -129,18 +135,20 @@ public class KiwiService extends AccessibilityService {
         if (!prefs.getBoolean("ext_on", true)) { hideExt(); return; }
         // pendant la saisie dans la barre d'adresse, le bouton doit s'effacer
         if (prefs.getBoolean("ext_hide_typing", true) && typing(root)) { hideExt(); return; }
+        // pas de barre d'adresse à l'écran : gestion des onglets, vidéo en plein écran,
+        // page déroulée… le bouton n'a rien à recouvrir, il ne s'affiche pas
+        Rect bar = findOmnibox(root);
+        if (bar == null) { hideExt(); return; }
         int bw = dp(prefs.getInt("ext_w", 60));            // le bouton lui-même
-        int more = dp(prefs.getInt("ext_right", 0));       // la rallonge, vers la droite
-        int bh = dp(prefs.getInt("ext_h", 40));
+        int more = dp(prefs.getInt("ext_right", 200));       // la rallonge, vers la droite
+        int bh = dp(prefs.getInt("ext_h", 41));
         int left = (int) (screenW * prefs.getInt("ext_left", 430) / 1000f);
-        int cy = dp(prefs.getInt("ext_y", 50));
-        if (more > 0 && prefs.getBoolean("ext_auto", true) && root != null) {
+        int cy = dp(prefs.getInt("ext_y", 49));
+        if (more > 0 && prefs.getBoolean("ext_auto", true)) {
             // la rallonge ne sert que sur l'accueil, où la barre d'adresse est plus longue :
-            // ailleurs elle se réduit à ce qui dépasse réellement du bouton, souvent rien
-            Rect bar = findOmnibox(root);
-            // quelques pixels de plus : le bord arrondi de la barre dépasse de ses limites
-            int need = bar == null ? 0 : bar.right - (left + bw) + dp(8);
-            more = Math.max(0, Math.min(more, need));
+            // ailleurs elle se réduit à ce qui dépasse réellement du bouton, souvent rien.
+            // Quelques points de plus : le bord arrondi déborde de ses limites.
+            more = Math.max(0, Math.min(more, bar.right - (left + bw) + dp(8)));
         }
         try {
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -204,7 +212,7 @@ public class KiwiService extends AccessibilityService {
                 android.graphics.Paint pill = new android.graphics.Paint(
                         android.graphics.Paint.ANTI_ALIAS_FLAG);
                 pill.setColor(color(prefs.getString("ext_pill", "#2C2F38"), 0xFF2C2F38));
-                float rad = dp(prefs.getInt("ext_cap_r", 2));
+                float rad = dp(prefs.getInt("ext_cap_r", 10));
                 c.drawRoundRect(-h, 0, dp(6), h, rad, rad, pill);
             }
 
