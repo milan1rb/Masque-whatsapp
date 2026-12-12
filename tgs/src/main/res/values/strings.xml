@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Masque Telegram Signal</string>
+    <string name="service_desc">Une barre en bas de Telegram et de Signal, pour passer de l\'une à l\'autre.</string>
+</resources>

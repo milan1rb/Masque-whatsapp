@@ -9,3 +9,4 @@ rootProject.name = "WaMasque"
 include(":kiwi")
 include(":podcast")
 include(":playlist")
+include(":tgs")
