@@ -83,6 +83,12 @@ public class KiwiService extends AccessibilityService {
             }
             return;
         }
+        long asked = prefs.getLong("test_at", 0);
+        if (asked > 0 && System.currentTimeMillis() - asked < 15000) {
+            prefs.edit().remove("test_at").apply();
+            log("Essai demandé depuis les réglages");
+            handler.postDelayed(this::openExtension, 400);
+        }
         long now = SystemClock.uptimeMillis();
         if (now - lastScan < 200) return;        // on ne cherche pas à chaque frémissement
         lastScan = now;
@@ -126,13 +132,22 @@ public class KiwiService extends AccessibilityService {
         Rect byId = null, byShape = null;
         for (Node n : nodes(root)) {
             if (!n.id.isEmpty()) sawIds = true;
-            if (Math.abs(n.r.centerY() - row) > tol) continue;
-            if (n.r.width() < screenW * 0.25f || n.r.width() > screenW * 0.85f) continue;
+            if (n.r.centerY() > screenH * 0.22f) continue;      // la rangée du haut
+
+            // L'identifiant d'abord, sans contrainte de largeur : sur la page d'accueil
+            // la barre occupe presque tout l'écran, et un filtre de largeur l'écartait.
             if (n.id.contains("url_bar") || n.id.contains("location_bar")
                     || n.id.contains("omnibox")) {
-                if (byId == null || n.r.width() > byId.width()) byId = new Rect(n.r);
+                if (n.r.width() > screenW * 0.2f
+                        && (byId == null || n.r.width() > byId.width())) {
+                    byId = new Rect(n.r);
+                }
                 continue;
             }
+
+            // Sans identifiant : on s'en remet à la forme, et là on reste exigeant
+            if (Math.abs(n.r.centerY() - row) > tol) continue;
+            if (n.r.width() < screenW * 0.25f || n.r.width() > screenW * 0.85f) continue;
             if (!n.node.isEditable() && !clickable(n.node)) continue;
             if (!n.node.isEditable() && n.label.isEmpty()) continue;
             if (byShape == null || n.r.width() > byShape.width()) byShape = new Rect(n.r);

@@ -109,6 +109,14 @@ public class MainActivity extends Activity {
         root.addView(mode);
         text("ext_name", "", "Nom de l'extension, tel qu'il apparaît dans le menu ⋮");
         number("menu_delay", 500, 150, 2000, "Attente après l'ouverture du menu (ms)");
+        button("Essayer maintenant (ouvre le navigateur et lance l'extension)", () -> {
+            prefs.edit().putLong("test_at", System.currentTimeMillis()).apply();
+            Intent i = getPackageManager().getLaunchIntentForPackage(
+                    prefs.getString("pkg", KiwiService.DEFAULT_PKG));
+            if (i == null) { toast("Navigateur introuvable : choisis-le plus bas"); return; }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        });
         text("ext_url", "", "Adresse à ouvrir (pour la façon « adresse »)");
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
 
@@ -191,6 +199,10 @@ public class MainActivity extends Activity {
             });
             appList.addView(b);
         }
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
     private void refresh() {
