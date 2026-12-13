@@ -254,6 +254,10 @@ public class KiwiService extends AccessibilityService {
             // la barre occupe presque tout l'écran, et un filtre de largeur l'écartait.
             if (n.id.contains("url_bar") || n.id.contains("location_bar")
                     || n.id.contains("omnibox")) {
+                // Sur une page web, Chromium fait glisser la barre du haut quand on
+                // défile. Si elle n'est plus à sa rangée, le bouton n'a pas à rester
+                // posé dans le vide : on ne la retient pas.
+                if (Math.abs(n.r.centerY() - row) > dp(30)) continue;
                 if (n.r.width() > screenW * 0.2f
                         && (byId == null || n.r.width() > byId.width())) {
                     byId = new Rect(n.r);
@@ -285,7 +289,7 @@ public class KiwiService extends AccessibilityService {
         if (bar == null) {
             // un écran de transition peut faire manquer la barre un instant :
             // on ne retire le bouton qu'après trois échecs de suite
-            if (++extMiss >= 3) hideExt();
+            if (++extMiss >= 2) hideExt();
             return;
         }
         extMiss = 0;
@@ -389,9 +393,9 @@ public class KiwiService extends AccessibilityService {
     /** Ouvre l'adresse choisie : par un lien si c'est du http, sinon par la barre d'adresse. */
     private void openExtension() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!prefs.getString("rec_steps", "").isEmpty()) { replay(0); return; }
         String mode = prefs.getString("ext_mode", "url");
         if ("id".equals(mode)) { byId(prefs); return; }
-        if ("rec".equals(mode)) { replay(0); return; }
         if ("menu".equals(mode)) { byMenu(0); return; }
         String url = prefs.getString("ext_url", "").trim();
         if (url.isEmpty()) {

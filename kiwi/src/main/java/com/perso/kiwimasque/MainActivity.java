@@ -32,11 +32,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private TextView status;
     private TextView chosen;
-    private TextView method;
     private TextView journal;
-    private TextView mode;
     private TextView learned;
-    private TextView inspect;
     private LinearLayout root;
     private LinearLayout appList;
     private boolean allApps = false;
@@ -61,159 +58,66 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         title("Kiwi Masque");
-        help("Une seule mission : quand tu touches le « + » en bas à droite de la barre "
-                + "des onglets, créer un nouvel onglet dans le groupe où tu es.");
+        help("Un bouton posé sur la fin de la barre d'adresse de ton navigateur. "
+                + "Un appui court ouvre ton extension. Un appui long dans un groupe "
+                + "d'onglets, sur le « + » du bas, crée un onglet neuf.");
         check("on", "Activer", true);
 
-        title("Navigateur");
-        chosen = new TextView(this);
-        chosen.setTextSize(13);
-        chosen.setPadding(0, 0, 0, dp(6));
-        root.addView(chosen);
-        help("Choisis l'application à surveiller. Les navigateurs sont listés en premier.");
-        appList = new LinearLayout(this);
-        appList.setOrientation(LinearLayout.VERTICAL);
-        root.addView(appList);
-        button("Afficher toutes les applications", () -> { allApps = true; fillApps(); });
-
-        title("Comment créer l'onglet");
-        method = new TextView(this);
-        method.setTextSize(13);
-        method.setPadding(0, 0, 0, dp(6));
-        root.addView(method);
-        help("Le « + » du haut n'est jamais touché. Trois façons de faire : garde celle "
-                + "qui crée vraiment un onglet dans ton groupe.");
-        button("1 · Ouvrir une adresse dans un onglet neuf", () -> setMode("url"));
-        button("2 · Menu ⋮ puis « Nouvel onglet »", () -> setMode("menu"));
-        button("3 · Le bouton Accueil", () -> setMode("home"));
-        text("url", "", "Adresse, pour la façon 1");
-
-        title("Bouton extension")
-        ;
-        help("Un bouton posé sur la fin de la barre d'adresse, à gauche du « + ». Il prend la "
-                + "couleur de la barre du haut et referme la pilule d'adresse par un bord "
-                + "arrondi, pour que ça paraisse normal. Il ouvre l'adresse que tu écris ici : "
-                + "page d'extension, signet, n'importe quelle adresse. Si Android refuse le "
-                + "lien, l'application l'écrit dans la barre d'adresse et valide.");
-        check("ext_on", "Afficher le bouton", true);
-        help("Le plus simple, une seule fois : dans Kiwi, ouvre la page de ton extension, "
-                + "touche la barre d'adresse, appui long sur le texte, Copier. Reviens ici et "
-                + "touche « Coller l'adresse copiée » plus bas. C'est fait. "
-                + "L'appui long sur le bouton tente la même chose automatiquement, "
-                + "et la façon PAR LE MENU ⋮ reste là en secours.");
-        title("Inspecteur : comment ce bouton est-il reconnu ?");
-        help("Pour comprendre plutôt que deviner. Touche le bouton ci-dessous, le navigateur "
-                + "s'ouvre, puis ouvre ton extension comme d'habitude. Les trois appuis suivants "
-                + "sont décrits ici : identifiant interne, texte, classe, position. "
-                + "Une classe « android.view.View » sans identifiant veut dire que l'élément "
-                + "est dans une page web : il n'est alors atteignable que par sa position.");
-        inspect = new TextView(this);
-        inspect.setTextSize(12);
-        inspect.setTypeface(Typeface.MONOSPACE);
-        inspect.setTextIsSelectable(true);
-        inspect.setPadding(0, dp(4), 0, dp(6));
-        root.addView(inspect);
-        button("🔍  Décrire mes 3 prochains appuis", () -> {
-            prefs.edit().putInt("inspect_left", 3).putString("inspect_result", "").apply();
-            toast("Ouvre ton extension : les 3 appuis seront décrits");
-            Intent i = getPackageManager().getLaunchIntentForPackage(
-                    prefs.getString("pkg", KiwiService.DEFAULT_PKG));
-            if (i == null) { toast("Navigateur introuvable"); return; }
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        });
-        button("Ouvrir par cet élément", () -> {
-            prefs.edit().putString("ext_mode", "id").apply();
-            refresh();
-        });
-
-        title("Apprendre l'ouverture (recommandé pour une popup)");
-        help("L'application te regarde ouvrir ton extension à la main, puis refait les mêmes "
-                + "gestes. C'est la seule façon fiable pour une fenêtre surgissante, "
-                + "qui n'a pas d'adresse.\n"
-                + "1. Touche « Commencer à apprendre » : le navigateur s'ouvre.\n"
-                + "2. Ouvre ton extension comme d'habitude, sans te presser.\n"
-                + "3. Reviens ici et touche « J'ai fini ».");
+        title("Ton extension");
         learned = new TextView(this);
-        learned.setTextSize(13);
-        learned.setPadding(0, dp(4), 0, dp(6));
+        learned.setTextSize(14);
+        learned.setPadding(0, dp(4), 0, dp(8));
         root.addView(learned);
+        help("L'application te regarde ouvrir ton extension, puis refait les mêmes gestes. "
+                + "Si tu changes d'extension, recommence l'apprentissage.");
         button("1 · Commencer à apprendre", () -> {
             prefs.edit().putBoolean("rec_on", true).putString("rec_steps", "").apply();
             toast("J'enregistre : ouvre ton extension");
-            Intent i = getPackageManager().getLaunchIntentForPackage(
-                    prefs.getString("pkg", KiwiService.DEFAULT_PKG));
-            if (i == null) { toast("Navigateur introuvable"); return; }
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
+            openBrowser();
         });
         button("2 · J'ai fini", () -> {
-            prefs.edit().putBoolean("rec_on", false).putString("ext_mode", "rec").apply();
+            prefs.edit().putBoolean("rec_on", false).apply();
             toast("Appris. Le bouton refera ces gestes.");
             refresh();
         });
-        button("Effacer ce qui a été appris", () -> {
+        button("3 · Essayer", () -> {
+            prefs.edit().putLong("test_at", System.currentTimeMillis()).apply();
+            openBrowser();
+        });
+        button("Tout effacer et recommencer", () -> {
             prefs.edit().putString("rec_steps", "").apply();
             refresh();
         });
         number("rec_delay", 700, 200, 3000, "Temps entre deux gestes rejoués (ms)");
 
-        title("Autres façons");
-        button("Par le menu ⋮ (fenêtre surgissante)",
-                () -> { prefs.edit().putString("ext_mode", "menu").apply(); refresh(); });
-        button("Par l'adresse (onglet)",
-                () -> { prefs.edit().putString("ext_mode", "url").apply(); refresh(); });
-        mode = new TextView(this);
-        mode.setTextSize(13);
-        mode.setPadding(0, dp(4), 0, dp(6));
-        root.addView(mode);
-        text("ext_name", "", "Nom de l'extension, tel qu'il apparaît dans le menu ⋮");
-        number("menu_delay", 500, 150, 2000, "Attente après l'ouverture du menu (ms)");
-        button("Essayer maintenant (ouvre le navigateur et lance l'extension)", () -> {
-            prefs.edit().putLong("test_at", System.currentTimeMillis()).apply();
-            Intent i = getPackageManager().getLaunchIntentForPackage(
-                    prefs.getString("pkg", KiwiService.DEFAULT_PKG));
-            if (i == null) { toast("Navigateur introuvable : choisis-le plus bas"); return; }
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        });
-        button("Par les gestes appris", () -> {
-            prefs.edit().putString("ext_mode", "rec").apply();
-            refresh();
-        });
-        text("ext_url", "", "Adresse à ouvrir (pour la façon « adresse »)");
-        button("📋  Coller l'adresse copiée", () -> {
-            android.content.ClipboardManager cm =
-                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            android.content.ClipData clip = cm == null ? null : cm.getPrimaryClip();
-            if (clip == null || clip.getItemCount() == 0) { toast("Presse-papiers vide"); return; }
-            CharSequence cs = clip.getItemAt(0).coerceToText(this);
-            String url = cs == null ? "" : cs.toString().trim();
-            if (url.isEmpty()) { toast("Presse-papiers vide"); return; }
-            prefs.edit().putString("ext_url", url).putString("ext_mode", "url").apply();
-            toast("Enregistré : " + url);
-            recreate();
-        });
-        check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
-
+        title("Le bouton");
         number("ext_left", 430, 0, 1000, "Gauche ou droite (pour mille de la largeur)");
         number("ext_y", 49, 0, 200, "Haut ou bas (dp depuis le haut)");
         number("ext_w", 60, 20, 200, "Largeur du bouton (dp)");
         number("ext_h", 41, 16, 80, "Hauteur (dp)");
         number("ext_right", 200, 0, 400, "+ rallonge vers la droite (dp) — cache seulement");
         check("ext_auto", "Rallonge seulement si la barre d'adresse dépasse (accueil)", true);
-        check("ext_hide_typing", "Cacher le bouton pendant la saisie dans la barre", true);
-        help("Le bouton ne s'affiche que si la barre d'adresse est visible sur sa rangée. "
-                + "Il reste donc absent de la gestion des onglets, des vidéos en plein écran "
-                + "et des pages où la barre est masquée.");
-
-        check("ext_cap", "Refermer la barre d'adresse à gauche", true);
-        number("ext_cap_r", 10, 0, 40, "Arrondi de ce bord (dp)");
+        check("ext_hide_typing", "Cacher le bouton pendant la saisie", true);
+        number("ext_cap_r", 10, 0, 40, "Arrondi du bord gauche (dp)");
         text("ext_bg", "#1B1B1D", "Couleur de la barre du haut");
         text("ext_pill", "#2C2F38", "Couleur de la barre d'adresse");
 
-        title("Réglage");
+        title("Le « + » des groupes d'onglets");
+        help("Dans un groupe d'onglets, le « + » du bas remet l'onglet courant sur l'accueil "
+                + "au lieu d'en créer un. L'application intercepte cet appui et ouvre "
+                + "vraiment un onglet neuf, sur l'adresse ci-dessous.");
+        text("url", "", "Adresse du nouvel onglet");
         number("delay", 600, 0, 3000, "Attente avant d'agir (millisecondes)");
+
+        title("Navigateur");
+        chosen = new TextView(this);
+        chosen.setTextSize(13);
+        chosen.setPadding(0, 0, 0, dp(6));
+        root.addView(chosen);
+        appList = new LinearLayout(this);
+        appList.setOrientation(LinearLayout.VERTICAL);
+        root.addView(appList);
+        button("Afficher toutes les applications", () -> { allApps = true; fillApps(); });
 
         title("Diagnostic");
         help("Dernière action du service. À regarder si rien ne se passe.");
@@ -277,6 +181,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void openBrowser() {
+        Intent i = getPackageManager().getLaunchIntentForPackage(
+                prefs.getString("pkg", KiwiService.DEFAULT_PKG));
+        if (i == null) { toast("Choisis ton navigateur plus bas"); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+    }
+
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
@@ -296,35 +208,17 @@ public class MainActivity extends Activity {
         }
         if (chosen != null) chosen.setText("Application surveillée : " + label);
         if (journal != null) journal.setText(KiwiService.journal());
-        if (inspect != null) {
-            String d = prefs.getString("inspect_result", "");
-            inspect.setText(d.isEmpty() ? "Rien de décrit pour l'instant" : d);
-        }
         if (learned != null) {
             String all = prefs.getString("rec_steps", "");
             int n = all.isEmpty() ? 0 : all.split("\n").length;
             learned.setText(prefs.getBoolean("rec_on", false)
-                    ? "Enregistrement en cours… " + n + " geste(s)"
-                    : (n == 0 ? "Aucun geste appris" : n + " geste(s) appris"));
-        }
-        if (mode != null) {
-            String m = prefs.getString("ext_mode", "url");
-            mode.setText("Façon choisie : " + ("rec".equals(m) ? "les gestes appris"
-                    : "id".equals(m) ? "l'élément décrit"
-                    : "menu".equals(m) ? "le menu ⋮" : "l'adresse"));
-        }
-        if (method != null) {
-            String m = prefs.getString("mode", "url");
-            method.setText("Façon choisie : " + ("menu".equals(m) ? "2 · menu ⋮"
-                    : "home".equals(m) ? "3 · bouton Accueil" : "1 · adresse dans un onglet neuf"));
+                    ? "⏺  Enregistrement en cours — " + n + " geste(s)"
+                    : (n == 0 ? "⚠  Aucun geste appris : fais l'apprentissage"
+                              : "✅  " + n + " geste(s) appris"));
         }
 
     }
 
-    private void setMode(String m) {
-        prefs.edit().putString("mode", m).apply();
-        refresh();
-    }
 
     private void text(String key, String def, String label) {
         TextView t = new TextView(this);

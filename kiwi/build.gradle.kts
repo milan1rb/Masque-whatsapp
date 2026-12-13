@@ -10,8 +10,8 @@ android {
         applicationId = "com.perso.kiwimasque"
         minSdk = 26
         targetSdk = 34
-        versionCode = 30
-        versionName = "4.5"
+        versionCode = 31
+        versionName = "5.0"
     }
 
     compileOptions {
