@@ -82,9 +82,11 @@ public class MainActivity extends Activity {
         // ---------- Page Barre ----------
         cur = pageBar;
         title("Barre du bas");
-        help("Cinq boutons, de gauche à droite : WhatsApp, Instagram, Messages, Gmail, Téléphone. "
-                + "La barre s'affiche en bas de ces cinq applications. "
-                + "Elle disparaît dès que le clavier s'ouvre, et dans une discussion.");
+        help("Deux pages, que l'on fait défiler en balayant la barre du doigt. "
+                + "Première page : WhatsApp, Instagram, Messages, Gmail, Téléphone. "
+                + "Deuxième page : Telegram et Signal. La barre s'affiche en bas de ces sept "
+                + "applications, se place sur la page de celle où tu es, et disparaît dès que "
+                + "le clavier s'ouvre ou que tu es dans une discussion.");
         check("ubar_on", "Afficher la barre", true);
         number("ubar_h", 72, 30, 120, "Hauteur de la barre (dp)");
         number("ubar_icon", 26, 12, 44, "Taille des icônes (dp)");
@@ -93,6 +95,12 @@ public class MainActivity extends Activity {
         hex("ubar_col_ig", "#000000", "Fond sur Instagram");
         hex("ubar_col_sms", "#10131A", "Fond sur Messages");
         hex("ubar_col_gmail", "#1C1F26", "Fond sur Gmail");
+        hex("ubar_col_tg", "#1C2733", "Fond sur Telegram");
+        hex("ubar_col_sg", "#1B1C1F", "Fond sur Signal");
+        check("ubar_keep_nav", "Laisser voir les traits de navigation du téléphone", true);
+        number("page_swipe", 50, 15, 200, "Balayage : distance minimale (dp)");
+        number("page_out", 120, 40, 600, "Balayage : durée de la sortie (ms)");
+        number("page_in", 180, 40, 600, "Balayage : durée de l'entrée (ms)");
         hex("ubar_col_phone", "#000000", "Fond sur Téléphone");
         button("Personnaliser la barre dans WhatsApp", v -> openApp("com.whatsapp", "adjust"));
 

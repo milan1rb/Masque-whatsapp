@@ -77,6 +77,12 @@ public class MaskService extends AccessibilityService {
     private boolean ubarWaHome = false;    // WhatsApp montre sa liste (barre du bas visible)
     private int ubarActive = 0;            // 1 = WhatsApp, 2 = Instagram, 0 = autre
     private long ubarTapTime = 0;          // anti-rebond des appuis
+    private int barPage = 0;               // 0 : les cinq applications, 1 : Telegram et Signal
+    private int lastBarApp = 0;            // application au dernier recalage de page
+    private long pageAnimAt = 0;           // début du changement de page, 0 = aucun
+    private int pageDir = 0;               // sens du balayage
+    private boolean pageSwapped = false;   // le contenu a-t-il déjà été échangé
+    private float downX = 0, downY = 0;    // début du geste sur la barre
     private int coverApp = 0;              // écran de passage : application visée, 0 = rien
     private int coverIcon = 0;             // icône gardée pendant le fondu de sortie
     private long coverAt = 0;              // début du fondu d'entrée
@@ -365,12 +371,19 @@ public class MaskService extends AccessibilityService {
         }
         String pkg = String.valueOf(active.getPackageName());
         ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3
-                : (isGmail(pkg) ? 4 : (isDialer(pkg) ? 5 : 0))));
+                : (isGmail(pkg) ? 4 : (isDialer(pkg) ? 5
+                : (isTelegram(pkg) ? 6 : (isSignal(pkg) ? 7 : 0))))));
         if (ubarActive == 0) ubarOn = false;
         else if (ubarActive == 5) ubarOn = prefs.getBoolean("ubar_on", true);
-        else if (ubarActive == 3 || ubarActive == 4) {
-            // Messages et Gmail : la barre disparaît dès qu'on écrit
+        else if (ubarActive >= 3) {
+            // Messages, Gmail, Telegram et Signal : la barre disparaît dès qu'on écrit
             ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active);
+        }
+        // la barre se place sur la page de l'application, mais seulement quand on en change :
+        // sinon elle reviendrait aussitôt après un balayage
+        if (ubarActive > 0 && ubarActive != lastBarApp) {
+            lastBarApp = ubarActive;
+            if (pageAnimAt == 0) barPage = ubarActive >= 6 ? 1 : 0;
         }
         if (ubarActive != coverLastApp) {
             // changement d'application : on ne pose un voile que s'il n'y en a pas déjà un,
@@ -1613,6 +1626,20 @@ public class MaskService extends AccessibilityService {
         return s.equals("com.android.mms") || s.contains("messaging");
     }
 
+    /** Telegram, y compris ses versions dérivées. */
+    static boolean isTelegram(CharSequence pkg) {
+        if (pkg == null) return false;
+        String s = pkg.toString().toLowerCase(Locale.ROOT);
+        return s.contains("telegram") || s.contains("nekogram") || s.startsWith("nekox");
+    }
+
+    /** Signal. */
+    static boolean isSignal(CharSequence pkg) {
+        if (pkg == null) return false;
+        String s = pkg.toString().toLowerCase(Locale.ROOT);
+        return s.contains("securesms") || s.contains("org.signal");
+    }
+
     /** Gmail. */
     static boolean isGmail(CharSequence pkg) {
         if (pkg == null) return false;
@@ -1668,6 +1695,8 @@ public class MaskService extends AccessibilityService {
             case 2: return hexPref("ubar_col_ig", "#000000");    // Instagram
             case 3: return hexPref("ubar_col_sms", "#10131A");    // Messages
             case 4: return hexPref("ubar_col_gmail", "#1C1F26");  // Gmail
+            case 6: return hexPref("ubar_col_tg", "#1C2733");     // Telegram
+            case 7: return hexPref("ubar_col_sg", "#1B1C1F");     // Signal
             default: return hexPref("ubar_col_phone", "#000000"); // Téléphone
         }
     }
@@ -1759,8 +1788,16 @@ public class MaskService extends AccessibilityService {
         Rect b = barGeom();
         int h = dp(prefs.getInt("ubar_h", 72));
         if (ubarActive < 3) return new Rect(0, b.bottom - h, W, b.bottom);
-        // Messages, Gmail et Téléphone : la barre descend jusqu'au bas de l'écran
-        return new Rect(0, b.bottom - h, W, H);
+        // Les autres : la barre descend bas, mais s'arrête au-dessus des traits
+        // de navigation du téléphone, qui doivent rester visibles.
+        int floor = prefs.getBoolean("ubar_keep_nav", true) ? H - navBarPx() : H;
+        return new Rect(0, b.bottom - h, W, Math.max(b.bottom, floor));
+    }
+
+    /** Hauteur de la barre de navigation du système, en pixels. */
+    private int navBarPx() {
+        int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
     /** Le bouton de recherche posé en haut à droite d'Instagram. */
@@ -1875,14 +1912,18 @@ public class MaskService extends AccessibilityService {
         long now = SystemClock.uptimeMillis();
         if (now - ubarTapTime < 500) return;
         ubarTapTime = now;
-        int slot = Math.max(1, Math.min(5, (int) (fx / (W / 5f)) + 1));
-        if (slot != ubarActive) startCover(slot, prefs.getInt("cover_max_tap", 1500));
-        switch (slot) {
+        int count = barPage == 0 ? 5 : 2;
+        int slot = Math.max(1, Math.min(count, (int) (fx / (W / (float) count)) + 1));
+        int app = barPage == 0 ? slot : slot + 5;
+        if (app != ubarActive) startCover(app, prefs.getInt("cover_max_tap", 1500));
+        switch (app) {
             case 1: ubarWhatsApp(); break;
             case 2: ubarInstagram(); break;
             case 3: ubarSms(); break;
             case 4: ubarGmail(); break;
-            default: ubarPhone(); break;
+            case 5: ubarPhone(); break;
+            case 6: ubarLaunch(true); break;
+            default: ubarLaunch(false); break;
         }
     }
 
@@ -1934,6 +1975,26 @@ public class MaskService extends AccessibilityService {
             log("Barre : application Messages ouverte");
         } catch (Exception e) {
             log("Barre : application Messages introuvable");
+        }
+    }
+
+    /** Ouvre Telegram ou Signal, en cherchant l'application installée qui correspond. */
+    private void ubarLaunch(boolean telegram) {
+        String found = null;
+        for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+            String p = r.activityInfo.packageName;
+            if (telegram ? isTelegram(p) : isSignal(p)) { found = p; break; }
+        }
+        if (found == null) { log("Barre : " + (telegram ? "Telegram" : "Signal") + " introuvable"); return; }
+        Intent i = getPackageManager().getLaunchIntentForPackage(found);
+        if (i == null) { log("Barre : pas de raccourci pour " + found); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            log("Barre : " + found + " ouvert");
+        } catch (Exception e) {
+            log("Barre : " + found + " n'a pas voulu s'ouvrir");
         }
     }
 
@@ -2634,6 +2695,60 @@ public class MaskService extends AccessibilityService {
         return p;
     }
 
+    private Path phos_tg() {
+        Path p = new Path();
+        p.moveTo(228.88f, 26.19f);
+        p.cubicTo(226.35f, 24.01f, 222.83f, 23.40f, 219.72f, 24.62f);
+        p.lineTo(17.06f, 103.93f);
+        p.cubicTo(11.16f, 106.22f, 7.49f, 112.14f, 8.05f, 118.45f);
+        p.cubicTo(8.61f, 124.75f, 13.28f, 129.93f, 19.49f, 131.14f);
+        p.lineTo(72.00f, 141.45f);
+        p.lineTo(72.00f, 200.00f);
+        p.cubicTo(71.98f, 206.53f, 75.94f, 212.40f, 82.00f, 214.83f);
+        p.cubicTo(88.05f, 217.30f, 94.99f, 215.82f, 99.51f, 211.10f);
+        p.lineTo(124.83f, 184.84f);
+        p.lineTo(165.00f, 220.00f);
+        p.cubicTo(167.90f, 222.57f, 171.64f, 223.99f, 175.51f, 224.00f);
+        p.cubicTo(177.21f, 224.00f, 178.89f, 223.73f, 180.51f, 223.21f);
+        p.cubicTo(185.88f, 221.51f, 189.94f, 217.08f, 191.18f, 211.58f);
+        p.lineTo(231.77f, 35.00f);
+        p.cubicTo(232.51f, 31.75f, 231.40f, 28.37f, 228.88f, 26.19f);
+        p.close();
+        p.moveTo(167.74f, 62.19f);
+        p.lineTo(78.15f, 126.35f);
+        p.lineTo(28.55f, 116.62f);
+        p.close();
+        p.moveTo(88.00f, 200.00f);
+        p.lineTo(88.00f, 152.52f);
+        p.lineTo(112.79f, 174.26f);
+        p.close();
+        p.moveTo(175.53f, 208.00f);
+        p.lineTo(92.85f, 135.50f);
+        p.lineTo(211.85f, 50.21f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_sg() {
+        Path p = new Path();
+        p.moveTo(132.00f, 24.00f);
+        p.cubicTo(76.80f, 24.06f, 32.06f, 68.80f, 32.00f, 124.00f);
+        p.lineTo(32.00f, 208.00f);
+        p.cubicTo(32.00f, 216.84f, 39.16f, 224.00f, 48.00f, 224.00f);
+        p.lineTo(132.00f, 224.00f);
+        p.cubicTo(187.23f, 224.00f, 232.00f, 179.23f, 232.00f, 124.00f);
+        p.cubicTo(232.00f, 68.77f, 187.23f, 24.00f, 132.00f, 24.00f);
+        p.close();
+        p.moveTo(132.00f, 208.00f);
+        p.lineTo(48.00f, 208.00f);
+        p.lineTo(48.00f, 124.00f);
+        p.cubicTo(48.00f, 77.61f, 85.61f, 40.00f, 132.00f, 40.00f);
+        p.cubicTo(178.39f, 40.00f, 216.00f, 77.61f, 216.00f, 124.00f);
+        p.cubicTo(216.00f, 170.39f, 178.39f, 208.00f, 132.00f, 208.00f);
+        p.close();
+        return p;
+    }
+
     private void drawUnifiedBar(Canvas c, Rect g) {
         int ink = 0xFFE4E6EB;          // icônes inactives
         int inkOn = 0xFFFFFFFF;        // icône active
@@ -2643,22 +2758,72 @@ public class MaskService extends AccessibilityService {
         int sep = g.top + dp(prefs.getInt("ubar_sep", 0));   // trait de séparation, réglable
         c.drawRect(g.left, sep, g.right, sep + Math.max(1, dp(1) / 2), line);
         Rect area = new Rect(g.left, g.top, g.right, g.top + dp(prefs.getInt("ubar_h", 72)));
-        float w = area.width() / 5f;
-        for (int i = 1; i <= 5; i++) {
-            Rect cell = new Rect((int) (area.left + (i - 1) * w), area.top, (int) (area.left + i * w), area.bottom);
-            boolean active = i == ubarActive;
+
+        // Le changement de page, en deux temps : les icônes sortent dans le sens du
+        // geste, le contenu est échangé à mi-parcours, puis elles entrent de l'autre côté.
+        float dx = 0, alpha = 1f;
+        if (pageAnimAt > 0) {
+            long el = SystemClock.uptimeMillis() - pageAnimAt;
+            float shift = area.width() * 0.3f;
+            int out = prefs.getInt("page_out", 120), in = prefs.getInt("page_in", 180);
+            if (el < out) {
+                float t = el / (float) out;
+                dx = -pageDir * shift * t;
+                alpha = 1f - t;
+            } else if (el < out + in) {
+                if (!pageSwapped) { barPage = (barPage + pageDir + 2) % 2; pageSwapped = true; }
+                float t = (el - out) / (float) in;
+                dx = pageDir * shift * (1f - t);
+                alpha = t;
+            } else {
+                pageAnimAt = 0;
+            }
+        }
+        int a = Math.max(0, Math.min(255, (int) (alpha * 255)));
+
+        int count = barPage == 0 ? 5 : 2;
+        float w = area.width() / (float) count;
+        c.save();
+        c.translate(dx, 0);
+        for (int i = 1; i <= count; i++) {
+            Rect cell = new Rect((int) (area.left + (i - 1) * w), area.top,
+                    (int) (area.left + i * w), area.bottom);
+            boolean active = i == slotOfApp(ubarActive);
             if (active) {
                 Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
-                pill.setColor(pillColor);
-                float pw = dp(26), ph = dp(17);
+                pill.setColor((a << 24) | (pillColor & 0xFFFFFF));
+                float pw = dp(barPage == 0 ? 26 : 40), ph = dp(17);
                 c.drawRoundRect(cell.centerX() - pw, cell.centerY() - ph,
                         cell.centerX() + pw, cell.centerY() + ph, ph, ph, pill);
             }
-            iconColor = active ? inkOn : ink;
-            fillIcon(c, cell, i == 1 ? phos_wa() : i == 2 ? phos_ig() : i == 3 ? phos_sms()
-                    : i == 4 ? phos_gmail() : phos_phone2(), prefs.getInt("ubar_icon", 26));
+            iconColor = (a << 24) | ((active ? inkOn : ink) & 0xFFFFFF);
+            fillIcon(c, cell, pageIcon(i), prefs.getInt("ubar_icon", 26));
             iconColor = 0xFFFFFFFF;
         }
+        c.restore();
+        if (pageAnimAt > 0 && canvas != null) canvas.postInvalidateOnAnimation();
+    }
+
+    /** L'icône de la case i, sur la page affichée. */
+    private Path pageIcon(int i) {
+        if (barPage == 1) return i == 1 ? phos_tg() : phos_sg();
+        return i == 1 ? phos_wa() : i == 2 ? phos_ig() : i == 3 ? phos_sms()
+                : i == 4 ? phos_gmail() : phos_phone2();
+    }
+
+    /** La case où se trouve l'application donnée, sur la page affichée ; 0 si absente. */
+    private int slotOfApp(int app) {
+        if (barPage == 1) return app == 6 ? 1 : (app == 7 ? 2 : 0);
+        return app >= 1 && app <= 5 ? app : 0;
+    }
+
+    /** Balayage sur la barre : page suivante ou précédente, avec verrou. */
+    private void changeBarPage(int dir) {
+        if (pageAnimAt > 0) return;             // une animation est déjà en cours
+        pageAnimAt = SystemClock.uptimeMillis();
+        pageDir = dir;
+        pageSwapped = false;
+        if (canvas != null) canvas.invalidate();
     }
 
     private void fakeBarTap(float x) {
@@ -3765,7 +3930,8 @@ public class MaskService extends AccessibilityService {
             Rect g = new Rect(W / 2 - dp(40), H / 2 - dp(40), W / 2 + dp(40), H / 2 + dp(40));
             iconColor = (a << 24) | 0x00E4E6EB;
             fillIcon(c, g, coverIcon == 1 ? phos_wa() : coverIcon == 2 ? phos_ig()
-                    : coverIcon == 3 ? phos_sms() : coverIcon == 4 ? phos_gmail() : phos_phone2(),
+                    : coverIcon == 3 ? phos_sms() : coverIcon == 4 ? phos_gmail()
+                    : coverIcon == 6 ? phos_tg() : coverIcon == 7 ? phos_sg() : phos_phone2(),
                     prefs.getInt("cover_icon", 44));
             iconColor = 0xFFFFFFFF;
             if (a < 255 || coverEndAt > 0) postInvalidateOnAnimation();
@@ -4103,7 +4269,19 @@ public class MaskService extends AccessibilityService {
                     return true;
                 });
                 else if (key.equals("ubar")) v.setOnTouchListener((vv, ev) -> {
-                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) ubarTap(ev.getRawX());
+                    if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                        downX = ev.getRawX();
+                        downY = ev.getRawY();
+                    } else if (ev.getAction() == android.view.MotionEvent.ACTION_UP) {
+                        float mx = ev.getRawX() - downX, my = ev.getRawY() - downY;
+                        // un vrai balayage horizontal change de page, sinon c'est un appui
+                        if (Math.abs(mx) > dp(prefs.getInt("page_swipe", 50))
+                                && Math.abs(mx) > Math.abs(my)) {
+                            changeBarPage(mx < 0 ? 1 : -1);
+                        } else {
+                            ubarTap(ev.getRawX());
+                        }
+                    }
                     return true;
                 });
                 else if (key.equals("kplus")) v.setOnTouchListener((vv, ev) -> {
