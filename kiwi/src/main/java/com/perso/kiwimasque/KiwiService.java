@@ -358,21 +358,32 @@ public class KiwiService extends AccessibilityService {
         if (step == 0) {                      // 1. ouvrir le menu ⋮
             AccessibilityNodeInfo root = getRootInActiveWindow();
             if (root == null) { say("Écran illisible"); return; }
+            // Le vrai bouton ⋮ porte l'identifiant menu_button. Se fier au libellé
+            // faisait toucher autre chose, et c'est un autre menu qui s'ouvrait.
+            StringBuilder top = new StringBuilder();
             for (Node n : nodes(root)) {
                 if (n.r.centerY() > screenH * 0.22f) continue;
-                boolean isMenu = n.id.contains("menu_button") || match(n.label, MENU);
-                if (isMenu && click(n.node)) {
-                    log("Menu ouvert");
-                    handler.postDelayed(() -> byMenu(1), prefs.getInt("menu_delay", 500));
+                if (n.id.contains("menu_button") && click(n.node)) {
+                    log("Menu ⋮ ouvert (" + n.id + ")");
+                    handler.postDelayed(() -> byMenu(1), prefs.getInt("menu_delay", 700));
                     return;
                 }
+                if (!n.id.isEmpty() && top.length() < 300) {
+                    top.append('[').append(n.id.substring(n.id.indexOf('/') + 1)).append(']');
+                }
             }
-            say("Les trois points sont introuvables");
+            log("Bouton ⋮ introuvable. Identifiants vus en haut : " + top);
+            say("Bouton ⋮ introuvable — voir le Diagnostic");
             return;
         }
 
         // 2. chercher l'extension. Le menu est une fenêtre à part : on regarde partout.
         StringBuilder seen = new StringBuilder();
+        if (step == 1) {
+            // le menu met un instant à se remplir : on redonne une chance avant de chercher
+            handler.postDelayed(() -> byMenu(2), 250);
+            return;
+        }
         AccessibilityNodeInfo list = null;
         for (Node n : allNodes()) {
             if (!n.label.isEmpty() && n.label.length() < 40) {
