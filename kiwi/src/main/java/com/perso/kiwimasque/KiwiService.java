@@ -360,46 +360,6 @@ public class KiwiService extends AccessibilityService {
         android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show();
     }
 
-    /** Écrit l'adresse dans la barre du navigateur, puis valide. */
-    private void typeInOmnibox(String url, int tries) {
-        if (tries > 4) { log("Extension : barre d'adresse introuvable"); return; }
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root != null) {
-            for (Node n : nodes(root)) {
-                if (n.r.centerY() > screenH * 0.22f) continue;
-                if (!n.node.isEditable()) continue;
-                android.os.Bundle b = new android.os.Bundle();
-                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, url);
-                n.node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-                handler.postDelayed(() -> {
-                    AccessibilityNodeInfo r2 = getRootInActiveWindow();
-                    if (r2 == null) return;
-                    for (Node m : nodes(r2)) {
-                        if (!m.node.isEditable()) continue;
-                        if (android.os.Build.VERSION.SDK_INT >= 30) {
-                            m.node.performAction(AccessibilityNodeInfo.AccessibilityAction
-                                    .ACTION_IME_ENTER.getId());
-                        }
-                        log("Extension : adresse écrite et validée");
-                        return;
-                    }
-                }, 250);
-                return;
-            }
-            // la barre n'est pas en mode saisie : on la touche d'abord
-            for (Node n : nodes(root)) {
-                if (n.r.centerY() > screenH * 0.22f) continue;
-                String l = n.label;
-                if (l.contains("://") || l.contains(".") || l.contains("adresse")
-                        || l.contains("address") || l.contains("recherch")) {
-                    click(n.node);
-                    handler.postDelayed(() -> typeInOmnibox(url, tries + 1), 350);
-                    return;
-                }
-            }
-        }
-        handler.postDelayed(() -> typeInOmnibox(url, tries + 1), 350);
-    }
 
     private Path phos_puzzle() {
         Path p = new Path();
