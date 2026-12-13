@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private TextView chosen;
     private TextView method;
     private TextView journal;
+    private TextView mode;
     private LinearLayout root;
     private LinearLayout appList;
     private boolean allApps = false;
@@ -93,9 +94,22 @@ public class MainActivity extends Activity {
                 + "page d'extension, signet, n'importe quelle adresse. Si Android refuse le "
                 + "lien, l'application l'écrit dans la barre d'adresse et valide.");
         check("ext_on", "Afficher le bouton", true);
-        help("Ouvre la page de ton extension dans le navigateur, puis fais un APPUI LONG "
-                + "sur le bouton : l'adresse est retenue toute seule. Un appui normal l'ouvre.");
-        text("ext_url", "", "Adresse à ouvrir");
+        help("Deux façons d'ouvrir ton extension. Par le MENU ⋮ : l'application déroule le "
+                + "menu du navigateur et touche ton extension par son nom. C'est la seule voie "
+                + "si elle s'ouvre en fenêtre surgissante. Par l'ADRESSE : pour une extension "
+                + "qui s'ouvre dans un onglet ; ouvre-la, puis fais un appui long sur le bouton "
+                + "pour retenir son adresse.");
+        button("Par le menu ⋮ (fenêtre surgissante)",
+                () -> { prefs.edit().putString("ext_mode", "menu").apply(); refresh(); });
+        button("Par l'adresse (onglet)",
+                () -> { prefs.edit().putString("ext_mode", "url").apply(); refresh(); });
+        mode = new TextView(this);
+        mode.setTextSize(13);
+        mode.setPadding(0, dp(4), 0, dp(6));
+        root.addView(mode);
+        text("ext_name", "", "Nom de l'extension, tel qu'il apparaît dans le menu ⋮");
+        number("menu_delay", 500, 150, 2000, "Attente après l'ouverture du menu (ms)");
+        text("ext_url", "", "Adresse à ouvrir (pour la façon « adresse »)");
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
 
         number("ext_left", 430, 0, 1000, "Gauche ou droite (pour mille de la largeur)");
@@ -194,6 +208,11 @@ public class MainActivity extends Activity {
         }
         if (chosen != null) chosen.setText("Application surveillée : " + label);
         if (journal != null) journal.setText(KiwiService.journal());
+        if (mode != null) {
+            mode.setText("Façon choisie : "
+                    + ("url".equals(prefs.getString("ext_mode", "menu"))
+                    ? "par l'adresse" : "par le menu ⋮"));
+        }
         if (method != null) {
             String m = prefs.getString("mode", "url");
             method.setText("Façon choisie : " + ("menu".equals(m) ? "2 · menu ⋮"

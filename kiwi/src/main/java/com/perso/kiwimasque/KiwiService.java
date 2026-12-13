@@ -252,6 +252,7 @@ public class KiwiService extends AccessibilityService {
     /** Ouvre l'adresse choisie : par un lien si c'est du http, sinon par la barre d'adresse. */
     private void openExtension() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if ("menu".equals(prefs.getString("ext_mode", "menu"))) { byMenu(0); return; }
         String url = prefs.getString("ext_url", "").trim();
         if (url.isEmpty()) {
             log("Extension : aucune adresse enregistrée");
@@ -324,6 +325,57 @@ public class KiwiService extends AccessibilityService {
             return;
         }
         log("Adresse : le champ a disparu avant la validation");
+    }
+
+    /**
+     * Ouvre l'extension par le menu ⋮ du navigateur, comme à la main. C'est la seule
+     * voie quand l'extension s'ouvre en fenêtre surgissante : elle n'a pas d'adresse.
+     */
+    private void byMenu(int step) {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String name = prefs.getString("ext_name", "").trim().toLowerCase(Locale.ROOT);
+        if (name.isEmpty()) {
+            log("Extension : écris son nom dans les réglages");
+            toast("Écris le nom de l'extension dans Kiwi Masque");
+            return;
+        }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) { log("Menu : écran illisible"); return; }
+
+        if (step == 0) {                      // 1. ouvrir le menu ⋮
+            for (Node n : nodes(root)) {
+                if (n.r.centerY() > screenH * 0.22f) continue;
+                if (matches(n.label, MENU) && click(n.node)) {
+                    log("Menu ouvert");
+                    handler.postDelayed(() -> byMenu(1), prefs.getInt("menu_delay", 500));
+                    return;
+                }
+            }
+            log("Menu : les trois points sont introuvables");
+            return;
+        }
+
+        // 2. chercher l'extension dans la liste, en déroulant si besoin
+        StringBuilder seen = new StringBuilder();
+        AccessibilityNodeInfo list = null;
+        for (Node n : nodes(root)) {
+            if (!n.label.isEmpty() && n.label.length() < 40) {
+                if (n.label.startsWith(name) || n.label.contains(name)) {
+                    if (click(n.node)) {
+                        log("Extension ouverte : « " + n.label + " »");
+                        return;
+                    }
+                }
+                if (seen.length() < 220) seen.append('[').append(n.label).append(']');
+            }
+            if (n.node.isScrollable() && n.r.height() > screenH * 0.2f) list = n.node;
+        }
+        if (step < 4 && list != null
+                && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+            handler.postDelayed(() -> byMenu(step + 1), 350);
+            return;
+        }
+        log("Extension « " + name + " » absente du menu. Vu : " + seen);
     }
 
     /**
