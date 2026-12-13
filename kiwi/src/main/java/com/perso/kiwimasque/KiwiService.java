@@ -113,21 +113,34 @@ public class KiwiService extends AccessibilityService {
     }
 
     /** La barre d'adresse : l'élément large de la rangée du haut. Sa longueur change selon la page. */
+    /**
+     * La barre d'adresse du navigateur. On la reconnaît d'abord à son identifiant interne
+     * (url_bar, location_bar) : c'est le seul moyen sûr de ne pas confondre avec le champ
+     * de recherche de la gestion des onglets ou un bandeau de page.
+     */
     private Rect findOmnibox(AccessibilityNodeInfo root) {
         if (root == null) return null;
         int row = dp(getSharedPreferences(PREFS, MODE_PRIVATE).getInt("ext_y", 49));
         int tol = dp(24);
-        Rect best = null;
+        boolean sawIds = false;
+        Rect byId = null, byShape = null;
         for (Node n : nodes(root)) {
-            // elle est sur la rangée du bouton, à vingt-quatre points près
+            if (!n.id.isEmpty()) sawIds = true;
             if (Math.abs(n.r.centerY() - row) > tol) continue;
             if (n.r.width() < screenW * 0.25f || n.r.width() > screenW * 0.85f) continue;
+            if (n.id.contains("url_bar") || n.id.contains("location_bar")
+                    || n.id.contains("omnibox")) {
+                if (byId == null || n.r.width() > byId.width()) byId = new Rect(n.r);
+                continue;
+            }
             if (!n.node.isEditable() && !clickable(n.node)) continue;
-            // une vraie barre d'adresse porte du texte : une adresse ou une invite
             if (!n.node.isEditable() && n.label.isEmpty()) continue;
-            if (best == null || n.r.width() > best.width()) best = new Rect(n.r);
+            if (byShape == null || n.r.width() > byShape.width()) byShape = new Rect(n.r);
         }
-        return best;
+        if (byId != null) return byId;
+        // Le navigateur donne des identifiants mais aucun ne correspond : cet écran
+        // n'est pas une page avec barre d'adresse, le bouton n'a rien à y faire.
+        return sawIds ? null : byShape;
     }
 
     /** Le bouton d'extension, posé sur la barre d'adresse. */
@@ -589,6 +602,7 @@ public class KiwiService extends AccessibilityService {
     private static class Node {
         AccessibilityNodeInfo node;
         String label;
+        String id;
         Rect r;
     }
 
@@ -607,6 +621,8 @@ public class KiwiService extends AccessibilityService {
                 Node item = new Node();
                 item.node = n;
                 item.label = label(n);
+                String vid = n.getViewIdResourceName();
+                item.id = vid == null ? "" : vid.toLowerCase(Locale.ROOT);
                 item.r = r;
                 out.add(item);
             }
