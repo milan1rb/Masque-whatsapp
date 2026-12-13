@@ -102,19 +102,20 @@ public class MainActivity extends Activity {
                 + "L'appui long sur le bouton tente la même chose automatiquement, "
                 + "et la façon PAR LE MENU ⋮ reste là en secours.");
         title("Inspecteur : comment ce bouton est-il reconnu ?");
-        help("Pour comprendre plutôt que deviner. Touche « Décrire le prochain appui », "
-                + "le navigateur s'ouvre, et tu touches le bouton de ton extension. "
-                + "L'application décrit alors cet élément ici : son identifiant interne, "
-                + "son texte, sa classe. S'il a un identifiant, elle saura le retrouver seule.");
+        help("Pour comprendre plutôt que deviner. Touche le bouton ci-dessous, le navigateur "
+                + "s'ouvre, puis ouvre ton extension comme d'habitude. Les trois appuis suivants "
+                + "sont décrits ici : identifiant interne, texte, classe, position. "
+                + "Une classe « android.view.View » sans identifiant veut dire que l'élément "
+                + "est dans une page web : il n'est alors atteignable que par sa position.");
         inspect = new TextView(this);
         inspect.setTextSize(12);
         inspect.setTypeface(Typeface.MONOSPACE);
         inspect.setTextIsSelectable(true);
         inspect.setPadding(0, dp(4), 0, dp(6));
         root.addView(inspect);
-        button("🔍  Décrire le prochain appui", () -> {
-            prefs.edit().putBoolean("inspect_on", true).apply();
-            toast("Touche le bouton de ton extension");
+        button("🔍  Décrire mes 3 prochains appuis", () -> {
+            prefs.edit().putInt("inspect_left", 3).putString("inspect_result", "").apply();
+            toast("Ouvre ton extension : les 3 appuis seront décrits");
             Intent i = getPackageManager().getLaunchIntentForPackage(
                     prefs.getString("pkg", KiwiService.DEFAULT_PKG));
             if (i == null) { toast("Navigateur introuvable"); return; }

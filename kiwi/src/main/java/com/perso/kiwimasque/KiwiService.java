@@ -79,8 +79,9 @@ public class KiwiService extends AccessibilityService {
         if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             boolean mine = prefs.getString("pkg", DEFAULT_PKG)
                     .equals(String.valueOf(e.getPackageName()));
-            if (mine && prefs.getBoolean("inspect_on", false)) {
-                prefs.edit().putBoolean("inspect_on", false).apply();
+            if (mine && prefs.getInt("inspect_left", 0) > 0) {
+                int left = prefs.getInt("inspect_left", 0) - 1;
+                prefs.edit().putInt("inspect_left", left).apply();
                 inspect(prefs, e.getSource());
             } else if (mine && prefs.getBoolean("rec_on", false)) {
                 record(prefs, e.getSource());
@@ -140,7 +141,11 @@ public class KiwiService extends AccessibilityService {
              .append(pid == null ? p.getClassName() : pid);
             p = p.getParent();
         }
-        String text = b.toString();
+        int done = 3 - prefs.getInt("inspect_left", 0);
+        String before = prefs.getString("inspect_result", "");
+        if (done <= 1) before = "";
+        String text = before + (before.isEmpty() ? "" : "\n\n")
+                + "━━ appui " + done + " ━━\n" + b;
         prefs.edit().putString("inspect_result", text).apply();
         // on garde aussi de quoi le retrouver seul
         if (id != null && !id.isEmpty()) {
