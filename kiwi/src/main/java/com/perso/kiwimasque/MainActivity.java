@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private TextView journal;
     private TextView mode;
     private TextView learned;
+    private TextView inspect;
     private LinearLayout root;
     private LinearLayout appList;
     private boolean allApps = false;
@@ -100,6 +101,31 @@ public class MainActivity extends Activity {
                 + "touche « Coller l'adresse copiée » plus bas. C'est fait. "
                 + "L'appui long sur le bouton tente la même chose automatiquement, "
                 + "et la façon PAR LE MENU ⋮ reste là en secours.");
+        title("Inspecteur : comment ce bouton est-il reconnu ?");
+        help("Pour comprendre plutôt que deviner. Touche « Décrire le prochain appui », "
+                + "le navigateur s'ouvre, et tu touches le bouton de ton extension. "
+                + "L'application décrit alors cet élément ici : son identifiant interne, "
+                + "son texte, sa classe. S'il a un identifiant, elle saura le retrouver seule.");
+        inspect = new TextView(this);
+        inspect.setTextSize(12);
+        inspect.setTypeface(Typeface.MONOSPACE);
+        inspect.setTextIsSelectable(true);
+        inspect.setPadding(0, dp(4), 0, dp(6));
+        root.addView(inspect);
+        button("🔍  Décrire le prochain appui", () -> {
+            prefs.edit().putBoolean("inspect_on", true).apply();
+            toast("Touche le bouton de ton extension");
+            Intent i = getPackageManager().getLaunchIntentForPackage(
+                    prefs.getString("pkg", KiwiService.DEFAULT_PKG));
+            if (i == null) { toast("Navigateur introuvable"); return; }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        });
+        button("Ouvrir par cet élément", () -> {
+            prefs.edit().putString("ext_mode", "id").apply();
+            refresh();
+        });
+
         title("Apprendre l'ouverture (recommandé pour une popup)");
         help("L'application te regarde ouvrir ton extension à la main, puis refait les mêmes "
                 + "gestes. C'est la seule façon fiable pour une fenêtre surgissante, "
@@ -269,6 +295,10 @@ public class MainActivity extends Activity {
         }
         if (chosen != null) chosen.setText("Application surveillée : " + label);
         if (journal != null) journal.setText(KiwiService.journal());
+        if (inspect != null) {
+            String d = prefs.getString("inspect_result", "");
+            inspect.setText(d.isEmpty() ? "Rien de décrit pour l'instant" : d);
+        }
         if (learned != null) {
             String all = prefs.getString("rec_steps", "");
             int n = all.isEmpty() ? 0 : all.split("\n").length;
@@ -279,6 +309,7 @@ public class MainActivity extends Activity {
         if (mode != null) {
             String m = prefs.getString("ext_mode", "url");
             mode.setText("Façon choisie : " + ("rec".equals(m) ? "les gestes appris"
+                    : "id".equals(m) ? "l'élément décrit"
                     : "menu".equals(m) ? "le menu ⋮" : "l'adresse"));
         }
         if (method != null) {

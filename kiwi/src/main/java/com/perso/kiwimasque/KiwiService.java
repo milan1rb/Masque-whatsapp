@@ -77,9 +77,12 @@ public class KiwiService extends AccessibilityService {
         // Mode apprentissage : on note chaque appui de l'utilisateur dans le navigateur,
         // pour pouvoir rejouer exactement la même suite plus tard.
         if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-            if (prefs.getBoolean("rec_on", false)
-                    && prefs.getString("pkg", DEFAULT_PKG)
-                        .equals(String.valueOf(e.getPackageName()))) {
+            boolean mine = prefs.getString("pkg", DEFAULT_PKG)
+                    .equals(String.valueOf(e.getPackageName()));
+            if (mine && prefs.getBoolean("inspect_on", false)) {
+                prefs.edit().putBoolean("inspect_on", false).apply();
+                inspect(prefs, e.getSource());
+            } else if (mine && prefs.getBoolean("rec_on", false)) {
                 record(prefs, e.getSource());
             }
             return;
@@ -110,6 +113,54 @@ public class KiwiService extends AccessibilityService {
         if (plus == null) hide();
         else show(plus);
         showExt(prefs, root);
+    }
+
+    /**
+     * Décrit en détail l'élément touché : c'est ainsi qu'on apprend comment le bouton
+     * de l'extension est reconnu, et donc comment le retrouver tout seul.
+     */
+    private void inspect(SharedPreferences prefs, AccessibilityNodeInfo n) {
+        if (n == null) { say("Rien à décrire"); return; }
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        String id = n.getViewIdResourceName();
+        StringBuilder b = new StringBuilder();
+        b.append("identifiant : ").append(id == null ? "(aucun)" : id);
+        b.append("\ntexte : ").append(n.getText() == null ? "(aucun)" : n.getText());
+        b.append("\ndescription : ")
+         .append(n.getContentDescription() == null ? "(aucune)" : n.getContentDescription());
+        b.append("\nclasse : ").append(n.getClassName());
+        b.append("\nposition : ").append(r.centerX()).append(",").append(r.centerY());
+        b.append(" taille ").append(r.width()).append("x").append(r.height());
+        // la lignée des parents aide à reconnaître l'élément s'il n'a pas d'identifiant
+        AccessibilityNodeInfo p = n.getParent();
+        for (int i = 0; i < 3 && p != null; i++) {
+            String pid = p.getViewIdResourceName();
+            b.append("\nparent ").append(i + 1).append(" : ")
+             .append(pid == null ? p.getClassName() : pid);
+            p = p.getParent();
+        }
+        String text = b.toString();
+        prefs.edit().putString("inspect_result", text).apply();
+        // on garde aussi de quoi le retrouver seul
+        if (id != null && !id.isEmpty()) {
+            prefs.edit().putString("open_id", id).apply();
+        }
+        log("Élément décrit : " + (id == null ? n.getClassName() : id));
+        toast("Élément décrit — regarde Kiwi Masque");
+    }
+
+    /** Ouvre l'extension en retrouvant l'élément par son identifiant, où qu'il soit. */
+    private void byId(SharedPreferences prefs) {
+        String id = prefs.getString("open_id", "").trim();
+        if (id.isEmpty()) { say("Aucun élément retenu : utilise l'inspecteur"); return; }
+        for (Node n : allNodes()) {
+            if (n.id.equalsIgnoreCase(id) && click(n.node)) {
+                log("Extension ouverte par son identifiant");
+                return;
+            }
+        }
+        say("L'élément « " + id.substring(id.indexOf('/') + 1) + " » n'est pas affiché ici");
     }
 
     /** Note un appui : son identifiant, son texte et sa position. */
@@ -334,6 +385,7 @@ public class KiwiService extends AccessibilityService {
     private void openExtension() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String mode = prefs.getString("ext_mode", "url");
+        if ("id".equals(mode)) { byId(prefs); return; }
         if ("rec".equals(mode)) { replay(0); return; }
         if ("menu".equals(mode)) { byMenu(0); return; }
         String url = prefs.getString("ext_url", "").trim();
