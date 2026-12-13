@@ -51,6 +51,7 @@ public class KiwiService extends AccessibilityService {
     private View shield;              // la fenêtre qui avale l'appui
     private Rect shieldAt;
     private ExtButton extBtn;         // le bouton d'extension, à côté du « + » du haut
+    private int extMiss = 0;          // échecs de suite à trouver la barre d'adresse
     private boolean longDone = false;
     private final Runnable grabUrl = () -> { longDone = true; captureUrl(0); };
     private int screenW, screenH;
@@ -72,6 +73,17 @@ public class KiwiService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+
+        // Mode apprentissage : on note chaque appui de l'utilisateur dans le navigateur,
+        // pour pouvoir rejouer exactement la même suite plus tard.
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            if (prefs.getBoolean("rec_on", false)
+                    && prefs.getString("pkg", DEFAULT_PKG)
+                        .equals(String.valueOf(e.getPackageName()))) {
+                record(prefs, e.getSource());
+            }
+            return;
+        }
         if (!prefs.getBoolean("on", true)) { hide(); hideExt(); return; }
         if (!prefs.getString("pkg", DEFAULT_PKG).equals(String.valueOf(e.getPackageName()))) {
             // une autre application est devant : on retire la fenêtre
@@ -98,6 +110,54 @@ public class KiwiService extends AccessibilityService {
         if (plus == null) hide();
         else show(plus);
         showExt(prefs, root);
+    }
+
+    /** Note un appui : son identifiant, son texte et sa position. */
+    private void record(SharedPreferences prefs, AccessibilityNodeInfo src) {
+        if (src == null) return;
+        Rect r = new Rect();
+        src.getBoundsInScreen(r);
+        String id = src.getViewIdResourceName();
+        id = id == null ? "" : id;
+        String txt = label(src);
+        String step = id + "\u00a4" + txt + "\u00a4" + r.centerX() + "\u00a4" + r.centerY();
+        String all = prefs.getString("rec_steps", "");
+        all = all.isEmpty() ? step : all + "\n" + step;
+        prefs.edit().putString("rec_steps", all).apply();
+        log("Appris : " + (txt.isEmpty() ? id : txt) + " en " + r.centerX() + "," + r.centerY());
+    }
+
+    /** Rejoue la suite d'appuis apprise. */
+    private void replay(int index) {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String all = prefs.getString("rec_steps", "");
+        if (all.isEmpty()) { say("Rien n'a été appris"); return; }
+        String[] steps = all.split("\n");
+        if (index >= steps.length) { log("Rejeu terminé"); return; }
+        String[] f = steps[index].split("\u00a4", -1);
+        if (f.length < 4) { log("Rejeu : étape illisible"); return; }
+        String id = f[0], txt = f[1];
+        int x = 0, y = 0;
+        try { x = Integer.parseInt(f[2]); y = Integer.parseInt(f[3]); } catch (Exception ignored) { }
+
+        AccessibilityNodeInfo hit = null;
+        for (Node n : allNodes()) {
+            if (!id.isEmpty() && n.id.equalsIgnoreCase(id)) { hit = n.node; break; }
+        }
+        if (hit == null && !txt.isEmpty()) {
+            for (Node n : allNodes()) {
+                if (n.label.equals(txt)) { hit = n.node; break; }
+            }
+        }
+        if (hit != null) {
+            click(hit);
+            log("Rejeu " + (index + 1) + " : " + (txt.isEmpty() ? id : txt));
+        } else {
+            tap(x, y);
+            log("Rejeu " + (index + 1) + " : appui en " + x + "," + y);
+        }
+        final int next = index + 1;
+        handler.postDelayed(() -> replay(next), prefs.getInt("rec_delay", 700));
     }
 
     /** Es-tu en train d'écrire ? Clavier ouvert, ou champ de saisie en haut qui a le curseur. */
@@ -166,7 +226,13 @@ public class KiwiService extends AccessibilityService {
         // pas de barre d'adresse à l'écran : gestion des onglets, vidéo en plein écran,
         // page déroulée… le bouton n'a rien à recouvrir, il ne s'affiche pas
         Rect bar = findOmnibox(root);
-        if (bar == null) { hideExt(); return; }
+        if (bar == null) {
+            // un écran de transition peut faire manquer la barre un instant :
+            // on ne retire le bouton qu'après trois échecs de suite
+            if (++extMiss >= 3) hideExt();
+            return;
+        }
+        extMiss = 0;
         int bw = dp(prefs.getInt("ext_w", 60));            // le bouton lui-même
         int more = dp(prefs.getInt("ext_right", 200));       // la rallonge, vers la droite
         int bh = dp(prefs.getInt("ext_h", 41));
@@ -267,7 +333,9 @@ public class KiwiService extends AccessibilityService {
     /** Ouvre l'adresse choisie : par un lien si c'est du http, sinon par la barre d'adresse. */
     private void openExtension() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if ("menu".equals(prefs.getString("ext_mode", "url"))) { byMenu(0); return; }
+        String mode = prefs.getString("ext_mode", "url");
+        if ("rec".equals(mode)) { replay(0); return; }
+        if ("menu".equals(mode)) { byMenu(0); return; }
         String url = prefs.getString("ext_url", "").trim();
         if (url.isEmpty()) {
             log("Extension : aucune adresse enregistrée");

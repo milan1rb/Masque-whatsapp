@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private TextView method;
     private TextView journal;
     private TextView mode;
+    private TextView learned;
     private LinearLayout root;
     private LinearLayout appList;
     private boolean allApps = false;
@@ -99,6 +100,38 @@ public class MainActivity extends Activity {
                 + "touche « Coller l'adresse copiée » plus bas. C'est fait. "
                 + "L'appui long sur le bouton tente la même chose automatiquement, "
                 + "et la façon PAR LE MENU ⋮ reste là en secours.");
+        title("Apprendre l'ouverture (recommandé pour une popup)");
+        help("L'application te regarde ouvrir ton extension à la main, puis refait les mêmes "
+                + "gestes. C'est la seule façon fiable pour une fenêtre surgissante, "
+                + "qui n'a pas d'adresse.\n"
+                + "1. Touche « Commencer à apprendre » : le navigateur s'ouvre.\n"
+                + "2. Ouvre ton extension comme d'habitude, sans te presser.\n"
+                + "3. Reviens ici et touche « J'ai fini ».");
+        learned = new TextView(this);
+        learned.setTextSize(13);
+        learned.setPadding(0, dp(4), 0, dp(6));
+        root.addView(learned);
+        button("1 · Commencer à apprendre", () -> {
+            prefs.edit().putBoolean("rec_on", true).putString("rec_steps", "").apply();
+            toast("J'enregistre : ouvre ton extension");
+            Intent i = getPackageManager().getLaunchIntentForPackage(
+                    prefs.getString("pkg", KiwiService.DEFAULT_PKG));
+            if (i == null) { toast("Navigateur introuvable"); return; }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        });
+        button("2 · J'ai fini", () -> {
+            prefs.edit().putBoolean("rec_on", false).putString("ext_mode", "rec").apply();
+            toast("Appris. Le bouton refera ces gestes.");
+            refresh();
+        });
+        button("Effacer ce qui a été appris", () -> {
+            prefs.edit().putString("rec_steps", "").apply();
+            refresh();
+        });
+        number("rec_delay", 700, 200, 3000, "Temps entre deux gestes rejoués (ms)");
+
+        title("Autres façons");
         button("Par le menu ⋮ (fenêtre surgissante)",
                 () -> { prefs.edit().putString("ext_mode", "menu").apply(); refresh(); });
         button("Par l'adresse (onglet)",
@@ -116,6 +149,10 @@ public class MainActivity extends Activity {
             if (i == null) { toast("Navigateur introuvable : choisis-le plus bas"); return; }
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
+        });
+        button("Par les gestes appris", () -> {
+            prefs.edit().putString("ext_mode", "rec").apply();
+            refresh();
         });
         text("ext_url", "", "Adresse à ouvrir (pour la façon « adresse »)");
         button("📋  Coller l'adresse copiée", () -> {
@@ -232,10 +269,17 @@ public class MainActivity extends Activity {
         }
         if (chosen != null) chosen.setText("Application surveillée : " + label);
         if (journal != null) journal.setText(KiwiService.journal());
+        if (learned != null) {
+            String all = prefs.getString("rec_steps", "");
+            int n = all.isEmpty() ? 0 : all.split("\n").length;
+            learned.setText(prefs.getBoolean("rec_on", false)
+                    ? "Enregistrement en cours… " + n + " geste(s)"
+                    : (n == 0 ? "Aucun geste appris" : n + " geste(s) appris"));
+        }
         if (mode != null) {
-            mode.setText("Façon choisie : "
-                    + ("url".equals(prefs.getString("ext_mode", "url"))
-                    ? "par l'adresse" : "par le menu ⋮"));
+            String m = prefs.getString("ext_mode", "url");
+            mode.setText("Façon choisie : " + ("rec".equals(m) ? "les gestes appris"
+                    : "menu".equals(m) ? "le menu ⋮" : "l'adresse"));
         }
         if (method != null) {
             String m = prefs.getString("mode", "url");
