@@ -66,6 +66,15 @@ public class MainActivity extends Activity {
         text("url", "", "Adresse du nouvel onglet");
         number("delay", 600, 0, 3000, "Attente avant d'agir (millisecondes)");
 
+        title("Menu des extensions");
+        help("Le menu « Extensions » de Kiwi les liste toutes. L'application recouvre celles "
+                + "que tu ne veux pas y voir, pour ne garder que les tiennes.\n"
+                + "Écris ci-dessous les noms à GARDER, un par ligne, tels qu'ils apparaissent "
+                + "dans le menu. Le début du nom suffit.");
+        check("filter_on", "Ne garder que les extensions listées", true);
+        multiline("keep", "", "Extensions à garder, une par ligne");
+        text("menu_bg", "#2F313D", "Couleur du fond du menu");
+
         title("Navigateur");
         chosen = new TextView(this);
         chosen.setTextSize(13);
@@ -161,6 +170,28 @@ public class MainActivity extends Activity {
 
     }
 
+
+    private void multiline(String key, String def, String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(13);
+        t.setPadding(0, dp(8), 0, 0);
+        root.addView(t);
+        EditText e = new EditText(this);
+        e.setSingleLine(false);
+        e.setMinLines(3);
+        e.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        e.setText(prefs.getString(key, def));
+        e.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            public void onTextChanged(CharSequence c, int a, int b, int d) { }
+            public void afterTextChanged(Editable s) {
+                prefs.edit().putString(key, s.toString()).apply();
+            }
+        });
+        root.addView(e);
+    }
 
     private void text(String key, String def, String label) {
         TextView t = new TextView(this);

@@ -50,6 +50,7 @@ public class KiwiService extends AccessibilityService {
     private WindowManager wm;
     private View shield;              // la fenêtre qui avale l'appui
     private Rect shieldAt;
+    private final List<View> rowMasks = new ArrayList<>();   // caches des lignes du menu
     private int screenW, screenH;
     private long lastFire = 0;
     private long lastScan = 0;
@@ -83,6 +84,7 @@ public class KiwiService extends AccessibilityService {
         long now = SystemClock.uptimeMillis();
         if (now - lastScan < 200) return;        // on ne cherche pas à chaque frémissement
         lastScan = now;
+        filterExtensions(prefs);
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) { hide(); return; }
         Rect plus = findPlus(root);
@@ -111,6 +113,86 @@ public class KiwiService extends AccessibilityService {
 
 
 
+
+    /**
+     * Le menu « Extensions » de Kiwi les liste toutes. On recouvre les lignes dont le nom
+     * n'est pas dans la liste à garder, pour ne laisser que celles qu'on veut.
+     */
+    private void filterExtensions(SharedPreferences prefs) {
+        if (!prefs.getBoolean("filter_on", true)) { clearRowMasks(); return; }
+        String keepRaw = prefs.getString("keep", "").trim();
+        if (keepRaw.isEmpty()) { clearRowMasks(); return; }
+        List<String> keep = new ArrayList<>();
+        for (String k : keepRaw.split("\n")) {
+            String t = k.trim().toLowerCase(Locale.ROOT);
+            if (!t.isEmpty()) keep.add(t);
+        }
+
+        // On ne masque que si le menu est bien là : au moins une ligne à garder est visible.
+        List<Node> all = allNodes();
+        boolean here = false;
+        for (Node n : all) {
+            for (String k : keep) {
+                if (!n.label.isEmpty() && n.label.startsWith(k)) { here = true; break; }
+            }
+            if (here) break;
+        }
+        if (!here) { clearRowMasks(); return; }
+
+        List<Rect> toHide = new ArrayList<>();
+        for (Node n : all) {
+            if (n.label.isEmpty() || n.label.length() > 60) continue;
+            if (n.r.width() < screenW * 0.35f || n.r.height() > dp(90)) continue;
+            if (n.r.height() < dp(24)) continue;
+            boolean wanted = false;
+            for (String k : keep) if (n.label.startsWith(k)) wanted = true;
+            if (wanted) continue;
+            // la ligne complète, bord à bord du menu
+            toHide.add(new Rect(n.r));
+        }
+        showRowMasks(prefs, toHide);
+    }
+
+    private void showRowMasks(SharedPreferences prefs, List<Rect> rects) {
+        int color = 0xFF2F313D;
+        try { color = android.graphics.Color.parseColor(
+                prefs.getString("menu_bg", "#2F313D").trim()); } catch (Exception ignored) { }
+        while (rowMasks.size() > rects.size()) {
+            View v = rowMasks.remove(rowMasks.size() - 1);
+            try { wm.removeView(v); } catch (Exception ignored) { }
+        }
+        for (int i = 0; i < rects.size(); i++) {
+            Rect r = rects.get(i);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    r.width(), r.height(), r.left, r.top,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.OPAQUE);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            try {
+                if (i < rowMasks.size()) {
+                    View v = rowMasks.get(i);
+                    v.setBackgroundColor(color);
+                    wm.updateViewLayout(v, lp);
+                } else {
+                    View v = new View(this);
+                    v.setBackgroundColor(color);
+                    v.setOnTouchListener((vv, ev) -> true);   // la ligne cachée n'est plus cliquable
+                    wm.addView(v, lp);
+                    rowMasks.add(v);
+                }
+            } catch (Exception ignored) { }
+        }
+    }
+
+    private void clearRowMasks() {
+        for (View v : rowMasks) {
+            try { wm.removeView(v); } catch (Exception ignored) { }
+        }
+        rowMasks.clear();
+    }
 
     /** Le « + » de la barre des onglets : en bas, près du bord droit, petit et cliquable. */
     private Rect findPlus(AccessibilityNodeInfo root) {
@@ -257,6 +339,7 @@ public class KiwiService extends AccessibilityService {
         running = false;
         handler.removeCallbacksAndMessages(null);
         hide();
+        clearRowMasks();
         super.onDestroy();
     }
 
