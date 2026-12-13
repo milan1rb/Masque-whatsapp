@@ -249,30 +249,81 @@ public class KiwiService extends AccessibilityService {
         }
     }
 
-    /** Ouvre l'adresse choisie : par un lien si le navigateur l'accepte, sinon par la barre. */
+    /** Ouvre l'adresse choisie : par un lien si c'est du http, sinon par la barre d'adresse. */
     private void openExtension() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String url = prefs.getString("ext_url", "").trim();
         if (url.isEmpty()) {
             log("Extension : aucune adresse enregistrée");
-            android.widget.Toast.makeText(this,
-                    "Écris l'adresse dans Kiwi Masque", android.widget.Toast.LENGTH_SHORT).show();
+            toast("Écris l'adresse dans Kiwi Masque");
             return;
         }
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-        i.setPackage(prefs.getString("pkg", DEFAULT_PKG));
-        i.putExtra(Browser.EXTRA_CREATE_NEW_TAB, prefs.getBoolean("ext_newtab", true));
-        i.putExtra(Browser.EXTRA_APPLICATION_ID, getPackageName());
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(i);
-            log("Extension ouverte : " + url);
-            return;
-        } catch (Exception ignored) { }
-        // adresse refusée par Android (kiwi-extension://, chrome-extension://…) :
-        // on l'écrit dans la barre d'adresse et on valide
-        log("Extension : lien refusé, passage par la barre d'adresse");
+        if (url.startsWith("http")) {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.setPackage(prefs.getString("pkg", DEFAULT_PKG));
+            i.putExtra(Browser.EXTRA_CREATE_NEW_TAB, prefs.getBoolean("ext_newtab", true));
+            i.putExtra(Browser.EXTRA_APPLICATION_ID, getPackageName());
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(i);
+                log("Extension ouverte par lien : " + url);
+                return;
+            } catch (Exception ignored) {
+                log("Extension : lien refusé");
+            }
+        }
+        // kiwi-extension://, chrome-extension://… : Android ne transmet pas ces adresses
+        // d'une application à l'autre. On passe donc par la barre, comme à la main.
+        log("Extension : passage par la barre d'adresse");
         typeInOmnibox(url, 0);
+    }
+
+    /**
+     * Écrit l'adresse dans la barre du navigateur, en trois temps : ouvrir la barre,
+     * écrire, valider. Chaque temps est noté dans le Diagnostic.
+     */
+    private void typeInOmnibox(String url, int step) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) { log("Adresse : écran illisible"); return; }
+
+        if (step == 0) {                       // 1. ouvrir la barre, pour lui donner le curseur
+            Rect bar = findOmnibox(root);
+            if (bar == null) { log("Adresse : barre introuvable"); return; }
+            boolean done = false;
+            for (Node n : nodes(root)) {
+                if (n.r.equals(bar)) { done = click(n.node); break; }
+            }
+            log(done ? "Adresse : barre ouverte" : "Adresse : la barre refuse l'appui");
+            handler.postDelayed(() -> typeInOmnibox(url, 1), 500);
+            return;
+        }
+
+        if (step == 1) {                       // 2. écrire
+            for (Node n : nodes(root)) {
+                if (!n.node.isEditable()) continue;
+                android.os.Bundle b = new android.os.Bundle();
+                b.putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, url);
+                boolean ok = n.node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                log(ok ? "Adresse écrite" : "Adresse : écriture refusée");
+                handler.postDelayed(() -> typeInOmnibox(url, 2), 350);
+                return;
+            }
+            log("Adresse : aucun champ de saisie trouvé");
+            return;
+        }
+
+        for (Node n : nodes(root)) {           // 3. valider
+            if (!n.node.isEditable()) continue;
+            boolean ok = false;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                ok = n.node.performAction(AccessibilityNodeInfo.AccessibilityAction
+                        .ACTION_IME_ENTER.getId());
+            }
+            log(ok ? "Adresse validée" : "Adresse : validation refusée par le navigateur");
+            return;
+        }
+        log("Adresse : le champ a disparu avant la validation");
     }
 
     /**
