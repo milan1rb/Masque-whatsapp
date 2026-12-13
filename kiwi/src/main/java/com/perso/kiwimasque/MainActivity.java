@@ -33,7 +33,6 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView chosen;
     private TextView journal;
-    private TextView learned;
     private LinearLayout root;
     private LinearLayout appList;
     private boolean allApps = false;
@@ -58,54 +57,12 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         title("Kiwi Masque");
-        help("Un bouton posé sur la fin de la barre d'adresse de ton navigateur. "
-                + "Un appui court ouvre ton extension. Un appui long dans un groupe "
-                + "d'onglets, sur le « + » du bas, crée un onglet neuf.");
-        check("on", "Activer", true);
-
-        title("Ton extension");
-        learned = new TextView(this);
-        learned.setTextSize(14);
-        learned.setPadding(0, dp(4), 0, dp(8));
-        root.addView(learned);
-        help("L'application te regarde ouvrir ton extension, puis refait les mêmes gestes. "
-                + "Si tu changes d'extension, recommence l'apprentissage.");
-        button("1 · Commencer à apprendre", () -> {
-            prefs.edit().putBoolean("rec_on", true).putString("rec_steps", "").apply();
-            toast("J'enregistre : ouvre ton extension");
-            openBrowser();
-        });
-        button("2 · J'ai fini", () -> {
-            prefs.edit().putBoolean("rec_on", false).apply();
-            toast("Appris. Le bouton refera ces gestes.");
-            refresh();
-        });
-        button("3 · Essayer", () -> {
-            prefs.edit().putLong("test_at", System.currentTimeMillis()).apply();
-            openBrowser();
-        });
-        button("Tout effacer et recommencer", () -> {
-            prefs.edit().putString("rec_steps", "").apply();
-            refresh();
-        });
-        number("rec_delay", 700, 200, 3000, "Temps entre deux gestes rejoués (ms)");
-
-        title("Le bouton");
-        number("ext_left", 430, 0, 1000, "Gauche ou droite (pour mille de la largeur)");
-        number("ext_y", 49, 0, 200, "Haut ou bas (dp depuis le haut)");
-        number("ext_w", 60, 20, 200, "Largeur du bouton (dp)");
-        number("ext_h", 41, 16, 80, "Hauteur (dp)");
-        number("ext_right", 200, 0, 400, "+ rallonge vers la droite (dp) — cache seulement");
-        check("ext_auto", "Rallonge seulement si la barre d'adresse dépasse (accueil)", true);
-        check("ext_hide_typing", "Cacher le bouton pendant la saisie", true);
-        number("ext_cap_r", 10, 0, 40, "Arrondi du bord gauche (dp)");
-        text("ext_bg", "#1B1B1D", "Couleur de la barre du haut");
-        text("ext_pill", "#2C2F38", "Couleur de la barre d'adresse");
-
-        title("Le « + » des groupes d'onglets");
         help("Dans un groupe d'onglets, le « + » du bas remet l'onglet courant sur l'accueil "
                 + "au lieu d'en créer un. L'application intercepte cet appui et ouvre "
-                + "vraiment un onglet neuf, sur l'adresse ci-dessous.");
+                + "vraiment un onglet neuf, sur l'adresse ci-dessous.\n\n"
+                + "Pour ouvrir une extension, passe par Kiwi lui-même : ⋮ → Paramètres → "
+                + "Raccourci de la barre d'outils → « Extensions ».");
+        check("on", "Activer", true);
         text("url", "", "Adresse du nouvel onglet");
         number("delay", 600, 0, 3000, "Attente avant d'agir (millisecondes)");
 
@@ -181,13 +138,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openBrowser() {
-        Intent i = getPackageManager().getLaunchIntentForPackage(
-                prefs.getString("pkg", KiwiService.DEFAULT_PKG));
-        if (i == null) { toast("Choisis ton navigateur plus bas"); return; }
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(i);
-    }
 
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
@@ -208,14 +158,6 @@ public class MainActivity extends Activity {
         }
         if (chosen != null) chosen.setText("Application surveillée : " + label);
         if (journal != null) journal.setText(KiwiService.journal());
-        if (learned != null) {
-            String all = prefs.getString("rec_steps", "");
-            int n = all.isEmpty() ? 0 : all.split("\n").length;
-            learned.setText(prefs.getBoolean("rec_on", false)
-                    ? "⏺  Enregistrement en cours — " + n + " geste(s)"
-                    : (n == 0 ? "⚠  Aucun geste appris : fais l'apprentissage"
-                              : "✅  " + n + " geste(s) appris"));
-        }
 
     }
 
