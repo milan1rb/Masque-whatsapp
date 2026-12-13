@@ -354,34 +354,33 @@ public class KiwiService extends AccessibilityService {
             toast("Écris le nom de l'extension dans Kiwi Masque");
             return;
         }
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) { log("Menu : écran illisible"); return; }
 
         if (step == 0) {                      // 1. ouvrir le menu ⋮
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) { say("Écran illisible"); return; }
             for (Node n : nodes(root)) {
                 if (n.r.centerY() > screenH * 0.22f) continue;
-                if (match(n.label, MENU) && click(n.node)) {
+                boolean isMenu = n.id.contains("menu_button") || match(n.label, MENU);
+                if (isMenu && click(n.node)) {
                     log("Menu ouvert");
                     handler.postDelayed(() -> byMenu(1), prefs.getInt("menu_delay", 500));
                     return;
                 }
             }
-            log("Menu : les trois points sont introuvables");
+            say("Les trois points sont introuvables");
             return;
         }
 
-        // 2. chercher l'extension dans la liste, en déroulant si besoin
+        // 2. chercher l'extension. Le menu est une fenêtre à part : on regarde partout.
         StringBuilder seen = new StringBuilder();
         AccessibilityNodeInfo list = null;
-        for (Node n : nodes(root)) {
+        for (Node n : allNodes()) {
             if (!n.label.isEmpty() && n.label.length() < 40) {
-                if (n.label.startsWith(name) || n.label.contains(name)) {
-                    if (click(n.node)) {
-                        log("Extension ouverte : « " + n.label + " »");
-                        return;
-                    }
+                if (n.label.contains(name) && click(n.node)) {
+                    say("Extension ouverte : " + n.label);
+                    return;
                 }
-                if (seen.length() < 220) seen.append('[').append(n.label).append(']');
+                if (seen.length() < 400) seen.append('[').append(n.label).append(']');
             }
             if (n.node.isScrollable() && n.r.height() > screenH * 0.2f) list = n.node;
         }
@@ -390,7 +389,14 @@ public class KiwiService extends AccessibilityService {
             handler.postDelayed(() -> byMenu(step + 1), 350);
             return;
         }
-        log("Extension « " + name + " » absente du menu. Vu : " + seen);
+        log("Menu : « " + name + " » absent. Vu : " + seen);
+        say("« " + name + " » introuvable dans le menu — voir le Diagnostic");
+    }
+
+    /** Écrit dans le journal et affiche le message à l'écran. */
+    private void say(String s) {
+        log(s);
+        toast(s);
     }
 
     /**
@@ -682,6 +688,22 @@ public class KiwiService extends AccessibilityService {
         String label;
         String id;
         Rect r;
+    }
+
+    /** Tous les éléments affichés, y compris ceux des fenêtres surgissantes comme le menu. */
+    private List<Node> allNodes() {
+        List<Node> out = new ArrayList<>();
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null) collect(r, 0, out);
+            }
+        } catch (Exception ignored) { }
+        if (out.isEmpty()) {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null) collect(r, 0, out);
+        }
+        return out;
     }
 
     private List<Node> nodes(AccessibilityNodeInfo root) {
