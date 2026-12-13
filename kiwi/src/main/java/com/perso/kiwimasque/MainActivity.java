@@ -94,10 +94,11 @@ public class MainActivity extends Activity {
                 + "page d'extension, signet, n'importe quelle adresse. Si Android refuse le "
                 + "lien, l'application l'écrit dans la barre d'adresse et valide.");
         check("ext_on", "Afficher le bouton", true);
-        help("La façon sûre est PAR L'ADRESSE. Ouvre la page de ton extension dans le "
-                + "navigateur, celle en kiwi-extension://…, puis fais un APPUI LONG sur le "
-                + "bouton : l'adresse complète est lue dans la barre et retenue, et un message "
-                + "te montre ce qui a été gardé. La façon PAR LE MENU ⋮ reste là en secours.");
+        help("Le plus simple, une seule fois : dans Kiwi, ouvre la page de ton extension, "
+                + "touche la barre d'adresse, appui long sur le texte, Copier. Reviens ici et "
+                + "touche « Coller l'adresse copiée » plus bas. C'est fait. "
+                + "L'appui long sur le bouton tente la même chose automatiquement, "
+                + "et la façon PAR LE MENU ⋮ reste là en secours.");
         button("Par le menu ⋮ (fenêtre surgissante)",
                 () -> { prefs.edit().putString("ext_mode", "menu").apply(); refresh(); });
         button("Par l'adresse (onglet)",
@@ -117,6 +118,18 @@ public class MainActivity extends Activity {
             startActivity(i);
         });
         text("ext_url", "", "Adresse à ouvrir (pour la façon « adresse »)");
+        button("📋  Coller l'adresse copiée", () -> {
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            android.content.ClipData clip = cm == null ? null : cm.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) { toast("Presse-papiers vide"); return; }
+            CharSequence cs = clip.getItemAt(0).coerceToText(this);
+            String url = cs == null ? "" : cs.toString().trim();
+            if (url.isEmpty()) { toast("Presse-papiers vide"); return; }
+            prefs.edit().putString("ext_url", url).putString("ext_mode", "url").apply();
+            toast("Enregistré : " + url);
+            recreate();
+        });
         check("ext_newtab", "Ouvrir dans un nouvel onglet", true);
 
         number("ext_left", 430, 0, 1000, "Gauche ou droite (pour mille de la largeur)");
