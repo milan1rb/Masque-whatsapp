@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
         hex("ubar_col_tg", "#1C2733", "Fond sur Telegram");
         hex("ubar_col_sg", "#1B1C1F", "Fond sur Signal");
         check("ubar_cover_nav",
-                "Recouvrir les traits de navigation (ils restent cliquables)", false);
+                "Recouvrir les traits de navigation (ils restent cliquables)", true);
         check("hub_back", "Telegram et Signal : arriver sur la liste des discussions", true);
         number("hub_delay", 700, 200, 3000, "Telegram et Signal : attente avant d'y remonter (ms)");
         number("page_swipe", 50, 15, 200, "Balayage : distance minimale (dp)");

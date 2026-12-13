@@ -1788,12 +1788,18 @@ public class MaskService extends AccessibilityService {
     private Rect ubarRect() {
         Rect b = barGeom();
         int h = dp(prefs.getInt("ubar_h", 72));
-        if (ubarActive < 3) return new Rect(0, b.bottom - h, W, b.bottom);
-        // Les autres : la barre descend jusqu'en bas. Selon le réglage, elle s'arrête
-        // au-dessus des traits de navigation, ou les recouvre sans les bloquer :
-        // la partie basse est alors dessinée mais ne reçoit pas les appuis.
-        int floor = prefs.getBoolean("ubar_cover_nav", false) ? H : H - navBarPx();
-        return new Rect(0, b.bottom - h, W, Math.max(b.bottom, floor));
+        int top = b.bottom - h;                 // les icônes ne bougent pas
+        int bottom;
+        if (prefs.getBoolean("ubar_cover_nav", true)) {
+            // le fond descend par-dessus les traits de navigation ; la zone tactile,
+            // elle, s'arrête au-dessus, donc les boutons du téléphone répondent encore
+            bottom = H;
+        } else if (ubarActive < 3) {
+            bottom = b.bottom;
+        } else {
+            bottom = Math.max(b.bottom, H - navBarPx());
+        }
+        return new Rect(0, top, W, bottom);
     }
 
     /** Hauteur de la barre de navigation du système, en pixels. */
@@ -4275,7 +4281,7 @@ public class MaskService extends AccessibilityService {
                 continue;
             }
             Rect g = maskRect(key, r);
-            if (key.equals("ubar") && prefs.getBoolean("ubar_cover_nav", false)) {
+            if (key.equals("ubar") && prefs.getBoolean("ubar_cover_nav", true)) {
                 // le dessin recouvre les traits de navigation, mais pas la zone tactile :
                 // les boutons du téléphone continuent de répondre
                 int stop = H - navBarPx();
