@@ -267,7 +267,7 @@ public class KiwiService extends AccessibilityService {
     /** Ouvre l'adresse choisie : par un lien si c'est du http, sinon par la barre d'adresse. */
     private void openExtension() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if ("menu".equals(prefs.getString("ext_mode", "menu"))) { byMenu(0); return; }
+        if ("menu".equals(prefs.getString("ext_mode", "url"))) { byMenu(0); return; }
         String url = prefs.getString("ext_url", "").trim();
         if (url.isEmpty()) {
             log("Extension : aucune adresse enregistrée");
@@ -405,28 +405,37 @@ public class KiwiService extends AccessibilityService {
      * entière.
      */
     private void captureUrl(int step) {
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) { toast("Page illisible"); return; }
         if (step == 0) {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
             Rect bar = findOmnibox(root);
-            if (bar == null) { toast("Barre d'adresse introuvable"); return; }
+            if (bar == null) { say("Barre d'adresse introuvable"); return; }
+            boolean done = false;
             for (Node n : nodes(root)) {
-                if (n.r.equals(bar)) { click(n.node); break; }
+                if (n.r.equals(bar)) { done = click(n.node); break; }
             }
-            handler.postDelayed(() -> captureUrl(1), 450);
+            if (!done) { say("La barre refuse l'appui"); return; }
+            handler.postDelayed(() -> captureUrl(1), 550);
             return;
         }
-        for (Node n : nodes(root)) {
-            if (!n.node.isEditable() || n.node.getText() == null) continue;
-            String url = n.node.getText().toString().trim();
-            if (url.isEmpty()) continue;
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("ext_url", url).apply();
-            log("Adresse retenue : " + url);
-            toast("Retenu : " + url);
-            performGlobalAction(GLOBAL_ACTION_BACK);
-            return;
+
+        // la barre est ouverte : elle contient l'adresse entière, pas la version raccourcie
+        String best = null;
+        for (Node n : allNodes()) {
+            if (n.node.getText() == null) continue;
+            String t = n.node.getText().toString().trim();
+            if (t.isEmpty()) continue;
+            boolean omni = n.id.contains("url_bar") || n.id.contains("location_bar")
+                    || n.id.contains("omnibox");
+            if (omni || t.contains("://")) {
+                if (best == null || t.length() > best.length()) best = t;
+            }
         }
-        toast("Adresse illisible");
+        performGlobalAction(GLOBAL_ACTION_BACK);
+        if (best == null) { say("Adresse illisible : ouvre d'abord la page de l'extension"); return; }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString("ext_url", best)
+                .putString("ext_mode", "url").apply();
+        say("Retenu : " + best);
     }
 
     private void toast(String s) {

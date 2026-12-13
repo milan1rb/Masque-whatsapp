@@ -94,11 +94,10 @@ public class MainActivity extends Activity {
                 + "page d'extension, signet, n'importe quelle adresse. Si Android refuse le "
                 + "lien, l'application l'écrit dans la barre d'adresse et valide.");
         check("ext_on", "Afficher le bouton", true);
-        help("Deux façons d'ouvrir ton extension. Par le MENU ⋮ : l'application déroule le "
-                + "menu du navigateur et touche ton extension par son nom. C'est la seule voie "
-                + "si elle s'ouvre en fenêtre surgissante. Par l'ADRESSE : pour une extension "
-                + "qui s'ouvre dans un onglet ; ouvre-la, puis fais un appui long sur le bouton "
-                + "pour retenir son adresse.");
+        help("La façon sûre est PAR L'ADRESSE. Ouvre la page de ton extension dans le "
+                + "navigateur, celle en kiwi-extension://…, puis fais un APPUI LONG sur le "
+                + "bouton : l'adresse complète est lue dans la barre et retenue, et un message "
+                + "te montre ce qui a été gardé. La façon PAR LE MENU ⋮ reste là en secours.");
         button("Par le menu ⋮ (fenêtre surgissante)",
                 () -> { prefs.edit().putString("ext_mode", "menu").apply(); refresh(); });
         button("Par l'adresse (onglet)",
@@ -222,7 +221,7 @@ public class MainActivity extends Activity {
         if (journal != null) journal.setText(KiwiService.journal());
         if (mode != null) {
             mode.setText("Façon choisie : "
-                    + ("url".equals(prefs.getString("ext_mode", "menu"))
+                    + ("url".equals(prefs.getString("ext_mode", "url"))
                     ? "par l'adresse" : "par le menu ⋮"));
         }
         if (method != null) {
