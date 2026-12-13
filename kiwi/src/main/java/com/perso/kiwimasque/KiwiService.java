@@ -51,6 +51,8 @@ public class KiwiService extends AccessibilityService {
     private View shield;              // la fenêtre qui avale l'appui
     private Rect shieldAt;
     private final List<View> rowMasks = new ArrayList<>();   // caches des lignes du menu
+    private boolean menuSeen = false;
+    private int lastHidden = -1;
     private int screenW, screenH;
     private long lastFire = 0;
     private long lastScan = 0;
@@ -139,7 +141,16 @@ public class KiwiService extends AccessibilityService {
             }
             if (model != null) break;
         }
-        if (model == null) { clearRowMasks(); return; }
+        if (model == null) { clearRowMasks(); menuSeen = false; return; }
+        if (!menuSeen) {
+            menuSeen = true;
+            StringBuilder b = new StringBuilder();
+            for (Node n : all) {
+                if (n.label.isEmpty() || n.label.length() > 40) continue;
+                if (b.length() < 300) b.append('[').append(n.label).append(']');
+            }
+            log("Menu repéré, lignes vues : " + b);
+        }
 
         List<Rect> toHide = new ArrayList<>();
         for (Node n : all) {
@@ -158,6 +169,10 @@ public class KiwiService extends AccessibilityService {
             if (!already) toHide.add(row);
         }
         showRowMasks(prefs, toHide);
+        if (toHide.size() != lastHidden) {
+            lastHidden = toHide.size();
+            log("Menu : " + toHide.size() + " ligne(s) masquée(s)");
+        }
     }
 
     /** La ligne entière qui contient ce texte : le premier parent large ou cliquable. */
@@ -414,7 +429,12 @@ public class KiwiService extends AccessibilityService {
         try {
             for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
                 AccessibilityNodeInfo r = w.getRoot();
-                if (r != null) collect(r, 0, out);
+                if (r == null) continue;
+                // une limite PAR FENÊTRE : sinon une grande page web épuise le compteur
+                // et les fenêtres suivantes, dont le menu, ne sont jamais explorées
+                List<Node> one = new ArrayList<>();
+                collect(r, 0, one);
+                out.addAll(one);
             }
         } catch (Exception ignored) { }
         if (out.isEmpty()) {
@@ -431,7 +451,7 @@ public class KiwiService extends AccessibilityService {
     }
 
     private void collect(AccessibilityNodeInfo n, int depth, List<Node> out) {
-        if (n == null || depth > 28 || out.size() > 500) return;
+        if (n == null || depth > 28 || out.size() > 900) return;
         if (n.isVisibleToUser()) {
             Rect r = new Rect();
             n.getBoundsInScreen(r);
