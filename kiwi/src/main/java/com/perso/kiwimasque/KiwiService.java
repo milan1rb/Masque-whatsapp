@@ -345,7 +345,7 @@ public class KiwiService extends AccessibilityService {
         if (step == 0) {                      // 1. ouvrir le menu ⋮
             for (Node n : nodes(root)) {
                 if (n.r.centerY() > screenH * 0.22f) continue;
-                if (matches(n.label, MENU) && click(n.node)) {
+                if (match(n.label, MENU) && click(n.node)) {
                     log("Menu ouvert");
                     handler.postDelayed(() -> byMenu(1), prefs.getInt("menu_delay", 500));
                     return;
