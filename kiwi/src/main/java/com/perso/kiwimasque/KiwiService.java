@@ -129,28 +129,49 @@ public class KiwiService extends AccessibilityService {
         }
 
         // On ne masque que si le menu est bien là : au moins une ligne à garder est visible.
+        // Le texte d'une ligne est étroit : c'est la ligne qui le contient qui nous intéresse.
         List<Node> all = allNodes();
-        boolean here = false;
+        Rect model = null;                       // une ligne gardée, qui donne la forme du menu
         for (Node n : all) {
+            if (n.label.isEmpty()) continue;
             for (String k : keep) {
-                if (!n.label.isEmpty() && n.label.startsWith(k)) { here = true; break; }
+                if (n.label.startsWith(k)) { model = rowOf(n); break; }
             }
-            if (here) break;
+            if (model != null) break;
         }
-        if (!here) { clearRowMasks(); return; }
+        if (model == null) { clearRowMasks(); return; }
 
         List<Rect> toHide = new ArrayList<>();
         for (Node n : all) {
             if (n.label.isEmpty() || n.label.length() > 60) continue;
-            if (n.r.width() < screenW * 0.35f || n.r.height() > dp(90)) continue;
-            if (n.r.height() < dp(24)) continue;
+            Rect row = rowOf(n);
+            if (row == null) continue;
+            // même colonne et même largeur que la ligne gardée : c'est bien le même menu
+            if (Math.abs(row.left - model.left) > dp(10)) continue;
+            if (Math.abs(row.width() - model.width()) > dp(20)) continue;
+            if (row.height() > dp(110) || row.height() < dp(24)) continue;
             boolean wanted = false;
             for (String k : keep) if (n.label.startsWith(k)) wanted = true;
             if (wanted) continue;
-            // la ligne complète, bord à bord du menu
-            toHide.add(new Rect(n.r));
+            boolean already = false;
+            for (Rect r : toHide) if (Rect.intersects(r, row)) { already = true; break; }
+            if (!already) toHide.add(row);
         }
         showRowMasks(prefs, toHide);
+    }
+
+    /** La ligne entière qui contient ce texte : le premier parent large ou cliquable. */
+    private Rect rowOf(Node n) {
+        AccessibilityNodeInfo cur = n.node;
+        Rect best = new Rect(n.r);
+        for (int i = 0; i < 4 && cur != null; i++) {
+            Rect r = new Rect();
+            cur.getBoundsInScreen(r);
+            if (!r.isEmpty() && r.width() > best.width()) best = r;
+            if (cur.isClickable() && best.width() > n.r.width()) break;
+            cur = cur.getParent();
+        }
+        return best.width() < n.r.width() ? null : best;
     }
 
     private void showRowMasks(SharedPreferences prefs, List<Rect> rects) {
