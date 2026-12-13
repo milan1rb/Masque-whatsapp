@@ -79,6 +79,7 @@ public class MaskService extends AccessibilityService {
     private long ubarTapTime = 0;          // anti-rebond des appuis
     private int barPage = 0;               // 0 : les cinq applications, 1 : Telegram et Signal
     private int lastBarApp = 0;            // application au dernier recalage de page
+    private java.util.Set<String> coverKeys = null;   // caches vus au passage précédent
     private long pageAnimAt = 0;           // début du changement de page, 0 = aucun
     private int pageDir = 0;               // sens du balayage
     private boolean pageSwapped = false;   // le contenu a-t-il déjà été échangé
@@ -1722,7 +1723,7 @@ public class MaskService extends AccessibilityService {
 
     /** Écran de passage : fond noir et icône de l'application, le temps que les caches arrivent. */
     private void startCover(int app) {
-        startCover(app, prefs.getInt("cover_max", 500));
+        startCover(app, prefs.getInt("cover_max", 1500));
     }
 
     private void startCover(int app, int max) {
@@ -1788,9 +1789,10 @@ public class MaskService extends AccessibilityService {
         Rect b = barGeom();
         int h = dp(prefs.getInt("ubar_h", 72));
         if (ubarActive < 3) return new Rect(0, b.bottom - h, W, b.bottom);
-        // Les autres : la barre descend bas, mais s'arrête au-dessus des traits
-        // de navigation du téléphone, qui doivent rester visibles.
-        int floor = prefs.getBoolean("ubar_keep_nav", true) ? H - navBarPx() : H;
+        // Les autres : la barre descend jusqu'en bas. Selon le réglage, elle s'arrête
+        // au-dessus des traits de navigation, ou les recouvre sans les bloquer :
+        // la partie basse est alors dessinée mais ne reçoit pas les appuis.
+        int floor = prefs.getBoolean("ubar_cover_nav", false) ? H : H - navBarPx();
         return new Rect(0, b.bottom - h, W, Math.max(b.bottom, floor));
     }
 
@@ -1915,7 +1917,7 @@ public class MaskService extends AccessibilityService {
         int count = barPage == 0 ? 5 : 2;
         int slot = Math.max(1, Math.min(count, (int) (fx / (W / (float) count)) + 1));
         int app = barPage == 0 ? slot : slot + 5;
-        if (app != ubarActive) startCover(app, prefs.getInt("cover_max_tap", 1500));
+        if (app != ubarActive) startCover(app, prefs.getInt("cover_max", 1500));
         switch (app) {
             case 1: ubarWhatsApp(); break;
             case 2: ubarInstagram(); break;
@@ -1993,9 +1995,25 @@ public class MaskService extends AccessibilityService {
         try {
             startActivity(i);
             log("Barre : " + found + " ouvert");
+            // l'application reprend là où on l'avait laissée : si c'est dans une
+            // conversation, on remonte à la liste
+            handler.postDelayed(() -> backToList(0), prefs.getInt("hub_delay", 700));
         } catch (Exception e) {
             log("Barre : " + found + " n'a pas voulu s'ouvrir");
         }
+    }
+
+    /** Remonte jusqu'au hub des discussions, deux retours au maximum. */
+    private void backToList(int tries) {
+        if (tries >= 2 || !prefs.getBoolean("hub_back", true)) return;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        String pkg = String.valueOf(root.getPackageName());
+        if (!isTelegram(pkg) && !isSignal(pkg)) return;
+        if (!editableAtBottom(root)) { log("Barre : liste des discussions atteinte"); return; }
+        performGlobalAction(GLOBAL_ACTION_BACK);
+        log("Barre : retour vers la liste des discussions");
+        handler.postDelayed(() -> backToList(tries + 1), 450);
     }
 
     private void ubarGmail() {
@@ -3915,11 +3933,11 @@ public class MaskService extends AccessibilityService {
             int a;
             long now = SystemClock.uptimeMillis();
             if (coverApp > 0) {
-                int fade = prefs.getInt("cover_fade", 110);
+                int fade = prefs.getInt("cover_fade", 150);
                 long el = now - coverAt;
                 a = fade > 0 && el < fade ? (int) (255L * el / fade) : 255;
             } else if (coverEndAt > 0) {
-                int fade = prefs.getInt("cover_fade_out", 130);
+                int fade = prefs.getInt("cover_fade", 150);
                 long el = now - coverEndAt;
                 if (fade <= 0 || el >= fade) { coverEndAt = 0; return; }
                 a = (int) (255 - 255L * el / fade);
@@ -4199,11 +4217,17 @@ public class MaskService extends AccessibilityService {
         ensureCanvas();
         if (canvas != null) canvas.set(drawOnDisplay ? want : new HashMap<>());
         if (coverApp > 0 && coverApp == ubarActive && !want.isEmpty()) {
-            // les caches de l'application visée sont posés : on lève le voile.
-            // La vérification de l'application évite de le lever sur les caches
-            // de celle qu'on vient de quitter, ce qui le faisait clignoter.
-            handler.removeCallbacks(coverOff);
-            handler.postDelayed(coverOff, prefs.getInt("cover_min", 60));
+            // Le voile ne se lève que lorsque les caches de l'application visée sont
+            // posés ET stables : deux passages de suite doivent donner les mêmes.
+            // Sans cela il se lèverait sur un écran encore à moitié construit.
+            java.util.Set<String> keys = new java.util.HashSet<>(want.keySet());
+            if (keys.equals(coverKeys)) {
+                handler.removeCallbacks(coverOff);
+                handler.post(coverOff);
+            }
+            coverKeys = keys;
+        } else if (coverApp == 0) {
+            coverKeys = null;
         }
         // les fenêtres ci-dessous ne servent qu'à bloquer le toucher : on les met à jour
         // juste après, pour ne pas retarder l'image
@@ -4251,6 +4275,12 @@ public class MaskService extends AccessibilityService {
                 continue;
             }
             Rect g = maskRect(key, r);
+            if (key.equals("ubar") && prefs.getBoolean("ubar_cover_nav", false)) {
+                // le dessin recouvre les traits de navigation, mais pas la zone tactile :
+                // les boutons du téléphone continuent de répondre
+                int stop = H - navBarPx();
+                if (g.bottom > stop && stop > g.top) g = new Rect(g.left, g.top, g.right, stop);
+            }
 
             if (v == null) {
                 v = new View(this);

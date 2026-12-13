@@ -97,7 +97,10 @@ public class MainActivity extends Activity {
         hex("ubar_col_gmail", "#1C1F26", "Fond sur Gmail");
         hex("ubar_col_tg", "#1C2733", "Fond sur Telegram");
         hex("ubar_col_sg", "#1B1C1F", "Fond sur Signal");
-        check("ubar_keep_nav", "Laisser voir les traits de navigation du téléphone", true);
+        check("ubar_cover_nav",
+                "Recouvrir les traits de navigation (ils restent cliquables)", false);
+        check("hub_back", "Telegram et Signal : arriver sur la liste des discussions", true);
+        number("hub_delay", 700, 200, 3000, "Telegram et Signal : attente avant d'y remonter (ms)");
         number("page_swipe", 50, 15, 200, "Balayage : distance minimale (dp)");
         number("page_out", 120, 40, 600, "Balayage : durée de la sortie (ms)");
         number("page_in", 180, 40, 600, "Balayage : durée de l'entrée (ms)");
@@ -106,13 +109,11 @@ public class MainActivity extends Activity {
 
         title("Passage d'une application à l'autre");
         help("Un fond noir avec l'icône de l'application, le temps que les caches se posent. "
-                + "Il se lève dès qu'ils sont en place, et au plus tard après l'attente ci-dessous.");
+                + "Il ne se lève que lorsqu'ils sont tous en place et stables, jamais avant.");
         check("cover_on", "Afficher l'écran de passage", true);
         check("cover_block", "Retenir les appuis pendant le passage", true);
-        number("cover_max", 500, 100, 2000, "Durée maximale, en arrivant dans une application (ms)");
-        number("cover_max_tap", 1500, 200, 5000, "Durée maximale, après un appui sur la barre (ms)");
-        number("cover_fade", 110, 0, 600, "Fondu à l'apparition (ms)");
-        number("cover_min", 80, 0, 500, "Délai après la pose des caches (ms)");
+        number("cover_fade", 150, 0, 600, "Douceur du fondu (ms) — plus grand, plus doux");
+        number("cover_max", 1500, 300, 5000, "Attente maximale si les caches tardent (ms)");
         number("cover_icon", 44, 16, 120, "Taille de l'icône (dp)");
 
         title("Réinitialiser");
