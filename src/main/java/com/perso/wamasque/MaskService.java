@@ -90,6 +90,7 @@ public class MaskService extends AccessibilityService {
     private long coverAt = 0;              // début du fondu d'entrée
     private long coverEndAt = 0;           // début du fondu de sortie, 0 si aucun
     private int coverLastApp = 0;          // application précédente
+    private int coverCur = 0;              // application affichée, Agenda compris (8)
     private View coverBlock;               // fenêtre qui retient les appuis pendant le passage
     private final Runnable coverOff = () -> setCover(0);
     private boolean igHome = false;        // Instagram : page d'accueil (« Pour vous »)
@@ -376,6 +377,8 @@ public class MaskService extends AccessibilityService {
                 : (isGmail(pkg) ? 4 : (isDialer(pkg) ? 5
                 : (isTelegram(pkg) ? 6 : (isSignal(pkg) ? 7 : 0))))));
         pontApp = isGmail(pkg) ? 4 : (isAgenda(pkg) ? 8 : 0);
+        // l'Agenda n'est pas dans la barre, mais il a droit au même écran de passage
+        coverCur = ubarActive > 0 ? ubarActive : (pontApp == 8 ? 8 : 0);
         if (ubarActive == 0) ubarOn = false;
         else if (ubarActive == 5) ubarOn = prefs.getBoolean("ubar_on", true);
         else if (ubarActive >= 3) {
@@ -388,12 +391,12 @@ public class MaskService extends AccessibilityService {
             lastBarApp = ubarActive;
             if (pageAnimAt == 0) barPage = ubarActive >= 6 ? 1 : 0;
         }
-        if (ubarActive != coverLastApp) {
+        if (coverCur != coverLastApp) {
             // changement d'application : on ne pose un voile que s'il n'y en a pas déjà un,
             // sinon celui de l'appui sur la barre serait remplacé en cours de route
-            if (ubarActive > 0 && coverApp == 0) startCover(ubarActive);
-            if (ubarActive == 0) setCover(0);
-            coverLastApp = ubarActive;
+            if (coverCur > 0 && coverApp == 0) startCover(coverCur);
+            if (coverCur == 0) setCover(0);
+            coverLastApp = coverCur;
         }
         if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
@@ -1846,6 +1849,7 @@ public class MaskService extends AccessibilityService {
         String cible = pontApp == 8 ? "com.google.android.gm" : "com.google.android.calendar";
         Intent i = getPackageManager().getLaunchIntentForPackage(cible);
         if (i == null) { log("Pont : " + cible + " introuvable"); return; }
+        startCover(pontApp == 8 ? 4 : 8, prefs.getInt("cover_max", 1500));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(i);
         log("Pont : " + (pontApp == 8 ? "Gmail" : "Agenda") + " ouvert");
@@ -4040,7 +4044,8 @@ public class MaskService extends AccessibilityService {
             iconColor = (a << 24) | 0x00E4E6EB;
             fillIcon(c, g, coverIcon == 1 ? phos_wa() : coverIcon == 2 ? phos_ig()
                     : coverIcon == 3 ? phos_sms() : coverIcon == 4 ? phos_gmail()
-                    : coverIcon == 6 ? phos_tg() : coverIcon == 7 ? phos_sg() : phos_phone2(),
+                    : coverIcon == 6 ? phos_tg() : coverIcon == 7 ? phos_sg()
+                    : coverIcon == 8 ? phos_agenda() : phos_phone2(),
                     prefs.getInt("cover_icon", 44));
             iconColor = 0xFFFFFFFF;
             if (a < 255 || coverEndAt > 0) postInvalidateOnAnimation();
@@ -4330,7 +4335,7 @@ public class MaskService extends AccessibilityService {
         java.util.Collections.sort(shownKeys);
         ensureCanvas();
         if (canvas != null) canvas.set(drawOnDisplay ? want : new HashMap<>());
-        if (coverApp > 0 && coverApp == ubarActive && !want.isEmpty()) {
+        if (coverApp > 0 && coverApp == coverCur && !want.isEmpty()) {
             // Le voile ne se lève que lorsque les caches de l'application visée sont
             // posés ET stables : deux passages de suite doivent donner les mêmes.
             // Sans cela il se lèverait sur un écran encore à moitié construit.
