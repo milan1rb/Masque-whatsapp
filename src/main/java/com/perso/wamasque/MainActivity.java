@@ -237,6 +237,19 @@ public class MainActivity extends Activity {
 
         // ---------- Autres applications : Facebook, Forum, Messenger ----------
         cur = pageAutres;
+        title("Pont Gmail / Agenda");
+        help("Une pastille ronde, posée au même endroit dans Gmail et dans l'Agenda : "
+                + "elle fait passer de l'une à l'autre. Elle se place juste au-dessus du "
+                + "« + » de l'Agenda, et disparaît quand le clavier s'ouvre. "
+                + "L'Agenda n'a pas la barre du bas.");
+        check("pont_on", "Activer le pont", true);
+        number("pont_size", 56, 32, 80, "Diamètre de la pastille (dp)");
+        number("pont_right", 22, 0, 80, "Distance au bord droit (dp)");
+        number("pont_bottom", 95, 40, 300, "Distance au bas de l'écran (dp)");
+        number("pont_icon", 26, 12, 44, "Taille de l'icône (dp)");
+        hex("pont_col", "#4A6FA5", "Couleur de la pastille");
+
+        cur = pageAutres;
         title("Kiwi Browser");
         help("Dans un groupe d'onglets, le « + » en bas à droite ouvre une page d'accueil : "
                 + "il appuie sur le bouton Accueil en haut à gauche.");

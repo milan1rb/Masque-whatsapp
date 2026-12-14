@@ -55,7 +55,7 @@ public class MaskService extends AccessibilityService {
     private static String lastLogMsg = "";
 
     private static final int COLOR_TEST = 0x88FF0000;
-    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14", "kplus", "igsrch"};
+    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14", "kplus", "igsrch", "pont"};
     static final String DEFAULT_COLOR_MS = "#000000";
     static final String DEFAULT_COLOR_FO = "#242526";
     static final String MESSENGER = "com.facebook.orca";
@@ -76,6 +76,7 @@ public class MaskService extends AccessibilityService {
     private boolean ubarOn = false;        // faut-il la dessiner maintenant ?
     private boolean ubarWaHome = false;    // WhatsApp montre sa liste (barre du bas visible)
     private int ubarActive = 0;            // 1 = WhatsApp, 2 = Instagram, 0 = autre
+    private int pontApp = 0;               // 4 = Gmail, 8 = Agenda : le pont entre les deux
     private long ubarTapTime = 0;          // anti-rebond des appuis
     private int barPage = 0;               // 0 : les cinq applications, 1 : Telegram et Signal
     private int lastBarApp = 0;            // application au dernier recalage de page
@@ -374,6 +375,7 @@ public class MaskService extends AccessibilityService {
         ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3
                 : (isGmail(pkg) ? 4 : (isDialer(pkg) ? 5
                 : (isTelegram(pkg) ? 6 : (isSignal(pkg) ? 7 : 0))))));
+        pontApp = isGmail(pkg) ? 4 : (isAgenda(pkg) ? 8 : 0);
         if (ubarActive == 0) ubarOn = false;
         else if (ubarActive == 5) ubarOn = prefs.getBoolean("ubar_on", true);
         else if (ubarActive >= 3) {
@@ -1140,6 +1142,10 @@ public class MaskService extends AccessibilityService {
         }
         if (key.equals("ubar")) return ubarBg();
         if (key.equals("igsrch")) return 0xFF000000;   // fond d'Instagram
+        if (key.equals("pont")) {
+            try { return Color.parseColor(prefs.getString("pont_col", "#4A6FA5").trim()); }
+            catch (Exception e) { return 0xFF4A6FA5; }
+        }
         if (key.startsWith("ig")) {
             try {
                 return Color.parseColor(prefs.getString("igcolor", DEFAULT_COLOR_IG).trim());
@@ -1648,6 +1654,14 @@ public class MaskService extends AccessibilityService {
         return s.equals("com.google.android.gm") || s.startsWith("com.google.android.gm.");
     }
 
+    /** Agenda Google. */
+    static boolean isAgenda(CharSequence pkg) {
+        if (pkg == null) return false;
+        String s = pkg.toString().toLowerCase(Locale.ROOT);
+        return s.equals("com.google.android.calendar")
+                || s.startsWith("com.google.android.calendar.");
+    }
+
     /** Application Téléphone (composeur) : Google, Samsung, ou AOSP. */
     static boolean isDialer(CharSequence pkg) {
         if (pkg == null) return false;
@@ -1814,6 +1828,30 @@ public class MaskService extends AccessibilityService {
         int cx = (int) (W * 0.76f), cy = (int) (H * 0.062f);   // sur la ligne du crayon
         return new Rect(cx - half, cy - half, cx + half, cy + half);
     }
+
+    /** Le pont entre Gmail et l'Agenda : toujours au même endroit dans les deux. */
+    private Rect pontRect() {
+        int size = dp(prefs.getInt("pont_size", 56));
+        int right = dp(prefs.getInt("pont_right", 22));
+        int bottom = dp(prefs.getInt("pont_bottom", 95));
+        int r = W - right, b = H - bottom;
+        return new Rect(r - size, b - size, r, b);
+    }
+
+    /** Appui sur le pont : depuis Gmail on va à l'Agenda, depuis l'Agenda on revient. */
+    private void pontTap() {
+        long now = SystemClock.uptimeMillis();
+        if (now - pontTapTime < 500) return;
+        pontTapTime = now;
+        String cible = pontApp == 8 ? "com.google.android.gm" : "com.google.android.calendar";
+        Intent i = getPackageManager().getLaunchIntentForPackage(cible);
+        if (i == null) { log("Pont : " + cible + " introuvable"); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+        log("Pont : " + (pontApp == 8 ? "Gmail" : "Agenda") + " ouvert");
+    }
+
+    private long pontTapTime = 0;
 
     /** Ouvre la recherche d'Instagram. */
     private void igSearch() {
@@ -2654,6 +2692,52 @@ public class MaskService extends AccessibilityService {
         p.cubicTo(125.65f, 152.71f, 130.35f, 152.71f, 133.41f, 149.90f);
         p.lineTo(216.00f, 74.19f);
         p.lineTo(216.00f, 192.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_agenda() {
+        Path p = new Path();
+        p.moveTo(208.00f, 32.00f);
+        p.lineTo(184.00f, 32.00f);
+        p.lineTo(184.00f, 24.00f);
+        p.cubicTo(184.00f, 19.58f, 180.42f, 16.00f, 176.00f, 16.00f);
+        p.cubicTo(171.58f, 16.00f, 168.00f, 19.58f, 168.00f, 24.00f);
+        p.lineTo(168.00f, 32.00f);
+        p.lineTo(88.00f, 32.00f);
+        p.lineTo(88.00f, 24.00f);
+        p.cubicTo(88.00f, 19.58f, 84.42f, 16.00f, 80.00f, 16.00f);
+        p.cubicTo(75.58f, 16.00f, 72.00f, 19.58f, 72.00f, 24.00f);
+        p.lineTo(72.00f, 32.00f);
+        p.lineTo(48.00f, 32.00f);
+        p.cubicTo(39.16f, 32.00f, 32.00f, 39.16f, 32.00f, 48.00f);
+        p.lineTo(32.00f, 208.00f);
+        p.cubicTo(32.00f, 216.84f, 39.16f, 224.00f, 48.00f, 224.00f);
+        p.lineTo(208.00f, 224.00f);
+        p.cubicTo(216.84f, 224.00f, 224.00f, 216.84f, 224.00f, 208.00f);
+        p.lineTo(224.00f, 48.00f);
+        p.cubicTo(224.00f, 39.16f, 216.84f, 32.00f, 208.00f, 32.00f);
+        p.close();
+        p.moveTo(72.00f, 48.00f);
+        p.lineTo(72.00f, 56.00f);
+        p.cubicTo(72.00f, 60.42f, 75.58f, 64.00f, 80.00f, 64.00f);
+        p.cubicTo(84.42f, 64.00f, 88.00f, 60.42f, 88.00f, 56.00f);
+        p.lineTo(88.00f, 48.00f);
+        p.lineTo(168.00f, 48.00f);
+        p.lineTo(168.00f, 56.00f);
+        p.cubicTo(168.00f, 60.42f, 171.58f, 64.00f, 176.00f, 64.00f);
+        p.cubicTo(180.42f, 64.00f, 184.00f, 60.42f, 184.00f, 56.00f);
+        p.lineTo(184.00f, 48.00f);
+        p.lineTo(208.00f, 48.00f);
+        p.lineTo(208.00f, 80.00f);
+        p.lineTo(48.00f, 80.00f);
+        p.lineTo(48.00f, 48.00f);
+        p.close();
+        p.moveTo(208.00f, 208.00f);
+        p.lineTo(48.00f, 208.00f);
+        p.lineTo(48.00f, 96.00f);
+        p.lineTo(208.00f, 96.00f);
+        p.lineTo(208.00f, 208.00f);
         p.close();
         return p;
     }
@@ -3742,6 +3826,7 @@ public class MaskService extends AccessibilityService {
             case "ig1": return "Instagram · Suggestions";
             case "ubar": return "Barre unique";
             case "igsrch": return "Instagram · Recherche";
+            case "pont": return "Pont Gmail / Agenda";
             default:
                 if (key.startsWith("fb")) return "Facebook · case " + key.substring(2);
                 if (key.startsWith("fo")) return "Forum · case " + key.substring(2);
@@ -3990,6 +4075,8 @@ public class MaskService extends AccessibilityService {
                     float rad = g.width() > g.height() * 1.4f
                             ? g.height() / 2f : Math.min(g.width(), g.height()) * 0.30f;
                     c.drawRoundRect(g.left, g.top, g.right, g.bottom, rad, rad, paint);
+                } else if (e.getKey().equals("pont")) {
+                    drawPont(c, g);
                 } else if (e.getKey().equals("ptop")) {
                     drawPhoneTop(c, g);
                 } else {
@@ -4005,6 +4092,22 @@ public class MaskService extends AccessibilityService {
                 }
             }
         }
+    }
+
+    /** Le pont : pastille ronde, ombre portée, et l'icône de l'application visée. */
+    private void drawPont(Canvas c, Rect g) {
+        float r = Math.min(g.width(), g.height()) / 2f;
+        Paint ombre = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ombre.setColor(0x55000000);
+        c.drawCircle(g.centerX(), g.centerY() + dp(2), r, ombre);
+        Paint fond = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fond.setColor(maskColor("pont"));
+        c.drawCircle(g.centerX(), g.centerY(), r, fond);
+        int memo = iconColor;
+        iconColor = 0xFFFFFFFF;
+        fillIcon(c, g, pontApp == 8 ? phos_gmail() : phos_agenda(),
+                prefs.getInt("pont_icon", 26));
+        iconColor = memo;
     }
 
     private void drawIcons(Canvas c, String key, Rect g) {
@@ -4081,7 +4184,8 @@ public class MaskService extends AccessibilityService {
         boolean tab = key.equals("actus") || key.equals("commu")
                 || key.equals("disctxt") || key.equals("appelstxt");
         int m = (key.startsWith("fb") || key.startsWith("fo") || key.startsWith("ms")
-                || key.startsWith("ig") || key.equals("ubar") || key.equals("ptop") || key.equals("kplus"))
+                || key.startsWith("ig") || key.equals("ubar") || key.equals("ptop")
+                || key.equals("kplus") || key.equals("pont"))
                 ? 0 : prefs.getInt("margin", 8);   // marge permanente, réglable
         Rect g = tab ? new Rect(r.left - m, r.top + dp(1), r.right + m, r.bottom + m)
                      : new Rect(r.left - m, r.top - m, r.right + m, r.bottom + m);
@@ -4205,6 +4309,10 @@ public class MaskService extends AccessibilityService {
             want0 = new HashMap<>(want0);
             want0.put("ptop", ptopRect());
         }
+        if (pontApp > 0 && prefs.getBoolean("pont_on", true) && imeTop() < 0) {
+            want0 = new HashMap<>(want0);
+            want0.put("pont", pontRect());
+        }
         if (ubarOn && imeTop() < 0) {
             // le clavier ouvert cache la barre, dans toutes les applications ;
             // la barre unique remplace l'ancienne barre de WhatsApp (onglets du bas)
@@ -4318,6 +4426,10 @@ public class MaskService extends AccessibilityService {
                             ubarTap(ev.getRawX());
                         }
                     }
+                    return true;
+                });
+                else if (key.equals("pont")) v.setOnTouchListener((vv, ev) -> {
+                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) pontTap();
                     return true;
                 });
                 else if (key.equals("kplus")) v.setOnTouchListener((vv, ev) -> {
