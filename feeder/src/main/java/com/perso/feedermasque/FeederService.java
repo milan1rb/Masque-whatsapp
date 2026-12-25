@@ -269,6 +269,29 @@ public class FeederService extends AccessibilityService {
         return r;
     }
 
+    /** La zone des phrases de l'écran vide, ou rien si elles ne sont pas là. */
+    private Rect zoneVide(SharedPreferences prefs, List<Node> all) {
+        if (!prefs.getBoolean("vide_on", true)) return null;
+
+        Rect zone = null;
+        for (Node n : all) {
+            if (n.label.isEmpty() || n.label.length() > 80) continue;
+            if (!contientUn(n.label, VIDE)) continue;
+            // seulement le milieu de l'écran : jamais la barre du haut ni celle du bas
+            if (n.r.centerY() < screenH * 0.18f || n.r.centerY() > screenH * 0.92f) continue;
+            if (zone == null) zone = new Rect(n.r);
+            else zone.union(n.r);
+        }
+        if (zone == null) return null;
+
+        int marge = dp(prefs.getInt("vide_marge", 14));
+        zone.inset(-marge, -marge);
+        if (prefs.getBoolean("vide_large", true)) { zone.left = 0; zone.right = screenW; }
+        if (zone.top < 0) zone.top = 0;
+        if (zone.bottom > screenH) zone.bottom = screenH;
+        return zone;
+    }
+
     private void clearMasks() {
         if (masks.isEmpty()) return;
         for (View v : masks.values()) {
