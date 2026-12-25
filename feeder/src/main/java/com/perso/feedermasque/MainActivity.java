@@ -90,8 +90,11 @@ public class MainActivity extends Activity {
         check("burger_on", "Cacher la barre du haut", true);
         check("barre_tout", "Toute la barre, et pas seulement le ☰", true);
         check("barre_bloque", "Empêcher aussi les appuis dessus", false);
-        number("barre_marge", 6, 0, 40, "Marge sous la barre (dp)");
+        number("barre_h", 76, 20, 220, "Hauteur du cache, depuis le haut de l'écran (dp)");
         number("barre_haut", 0, 0, 120, "Laisser visible en haut, sous l'heure (dp)");
+        help("La hauteur est fixe et c'est voulu : la mesurer sur le contenu faisait parfois "
+                + "mordre le cache sur les premiers articles. Monte ou descends ce chiffre "
+                + "jusqu'à ce que le bas du cache tombe pile sous la barre.");
         number("burger_marge", 4, 0, 40, "Marge autour du ☰ seul (dp)");
         text("burger_col", "#000000", "Couleur du cache");
 

@@ -59,10 +59,10 @@ public class FeederService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
-    private final List<View> masks = new ArrayList<>();
+    private final java.util.LinkedHashMap<String, View> masks = new java.util.LinkedHashMap<>();
     private int screenW, screenH;
     private long lastScan = 0;
-    private int lastCount = -1;
+    private String dernierEtat = "";
 
     // --- ouverture d'une étiquette ---
     private String cible = null;        // étiquette demandée par le raccourci
@@ -123,41 +123,76 @@ public class FeederService extends AccessibilityService {
         poserCaches(prefs, all);
     }
 
-    /** Rassemble tout ce qu'il y a à cacher, puis pose les fenêtres d'un coup. */
+    /** Rassemble tout ce qu'il y a à cacher, chaque cache gardant sa propre fenêtre. */
     private void poserCaches(SharedPreferences prefs, List<Node> all) {
         boolean tiroir = tiroirOuvert(all);
-        List<Rect> rects = new ArrayList<>();
-        List<Integer> cols = new ArrayList<>();
-        List<Boolean> bloque = new ArrayList<>();
+        java.util.LinkedHashMap<String, Cache> voulus = new java.util.LinkedHashMap<>();
 
         if (!tiroir) {
             Rect vide = zoneVide(prefs, all);
-            if (vide != null) {
-                rects.add(vide);
-                cols.add(couleur(prefs, "vide_col", "#000000"));
-                bloque.add(prefs.getBoolean("vide_bloque", true));
-            }
+            if (vide != null) voulus.put("vide", new Cache(vide,
+                    couleur(prefs, "vide_col", "#000000"),
+                    prefs.getBoolean("vide_bloque", true)));
+
             Rect barre = zoneBarre(prefs, all);
-            if (barre != null) {
-                rects.add(barre);
-                cols.add(couleur(prefs, "burger_col", "#000000"));
-                // toute la barre cachée : on laisse passer les appuis, sinon la loupe,
-                // le tri et le ⋮ deviendraient inutilisables
-                bloque.add(prefs.getBoolean("barre_bloque",
-                        !prefs.getBoolean("barre_tout", true)));
-            }
+            if (barre != null) voulus.put("barre", new Cache(barre,
+                    couleur(prefs, "burger_col", "#000000"),
+                    // toute la barre cachée : les appuis passent, sinon la loupe,
+                    // le tri et le ⋮ deviendraient inatteignables
+                    prefs.getBoolean("barre_bloque", !prefs.getBoolean("barre_tout", true))));
         }
         Rect lu = zoneLu(prefs, all);
-        if (lu != null) {
-            rects.add(lu);
-            cols.add(couleur(prefs, "lu_col", "#262B31"));
-            bloque.add(prefs.getBoolean("lu_bloque", true));
-        }
+        if (lu != null) voulus.put("lu", new Cache(lu,
+                couleur(prefs, "lu_col", "#262B31"),
+                prefs.getBoolean("lu_bloque", true)));
 
-        showMasks(rects, cols, bloque);
-        if (rects.size() != lastCount) {
-            lastCount = rects.size();
-            log("Caches posés : " + rects.size());
+        appliquer(voulus);
+        String etat = voulus.keySet().toString();
+        if (!etat.equals(dernierEtat)) {
+            dernierEtat = etat;
+            log("Caches : " + (voulus.isEmpty() ? "aucun" : etat));
+        }
+    }
+
+    private static class Cache {
+        final Rect r; final int col; final boolean bloque;
+        Cache(Rect r, int col, boolean bloque) { this.r = r; this.col = col; this.bloque = bloque; }
+    }
+
+    /** Pose, déplace ou retire les fenêtres, une par nom : elles ne se mélangent jamais. */
+    private void appliquer(java.util.Map<String, Cache> voulus) {
+        for (java.util.Iterator<java.util.Map.Entry<String, View>> it = masks.entrySet().iterator();
+             it.hasNext(); ) {
+            java.util.Map.Entry<String, View> e = it.next();
+            if (voulus.containsKey(e.getKey())) continue;
+            try { wm.removeView(e.getValue()); } catch (Exception ignored) { }
+            it.remove();
+        }
+        for (java.util.Map.Entry<String, Cache> e : voulus.entrySet()) {
+            Cache c = e.getValue();
+            if (c.r.width() <= 0 || c.r.height() <= 0) continue;
+            int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+            if (!c.bloque) flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    c.r.width(), c.r.height(), c.r.left, c.r.top,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    flags, PixelFormat.OPAQUE);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            try {
+                View v = masks.get(e.getKey());
+                if (v == null) {
+                    v = new View(this);
+                    v.setBackgroundColor(c.col);
+                    v.setOnTouchListener((vv, ev) -> true);
+                    wm.addView(v, lp);
+                    masks.put(e.getKey(), v);
+                } else {
+                    v.setBackgroundColor(c.col);
+                    wm.updateViewLayout(v, lp);
+                }
+            } catch (Exception ignored) { }
         }
     }
 
@@ -176,26 +211,23 @@ public class FeederService extends AccessibilityService {
             break;
         }
         if (trouve == null) return null;
-        Rect ligne = ligneDe(trouve);
+        Rect ligne = ligneDe(trouve, all);
         if (ligne == null) return null;
         int m = dp(prefs.getInt("lu_marge", 6));
         ligne.inset(-m, -m);
         return ligne;
     }
 
-    /** La barre du haut : soit entière, soit le seul bouton ☰. */
+    /**
+     * La barre du haut. Sa hauteur est fixe et réglable : la déduire du contenu faisait
+     * mordre le cache sur les premiers articles de la liste.
+     */
     private Rect zoneBarre(SharedPreferences prefs, List<Node> all) {
         if (!prefs.getBoolean("burger_on", true)) return null;
         if (prefs.getBoolean("barre_tout", true)) {
-            int bas = 0;
-            for (Node n : all) {
-                if (n.r.centerY() > screenH * 0.14f) continue;
-                if (n.r.height() > dp(120)) continue;
-                if (n.r.bottom > bas) bas = n.r.bottom;
-            }
-            if (bas == 0) return null;
-            bas += dp(prefs.getInt("barre_marge", 6));
-            int haut = prefs.getBoolean("barre_statut", false) ? 0 : dp(prefs.getInt("barre_haut", 0));
+            int haut = dp(prefs.getInt("barre_haut", 0));
+            int bas = dp(prefs.getInt("barre_h", 76));
+            if (bas <= haut) return null;
             return new Rect(0, haut, screenW, Math.min(bas, screenH));
         }
         Rect best = null;
@@ -213,89 +245,37 @@ public class FeederService extends AccessibilityService {
         return best;
     }
 
-    /** La ligne entière qui porte ce texte : le premier parent nettement plus large. */
-    private Rect ligneDe(Node n) {
-        AccessibilityNodeInfo cur = n.node;
-        Rect best = new Rect(n.r);
-        for (int i = 0; i < 4 && cur != null; i++) {
-            Rect r = new Rect();
-            cur.getBoundsInScreen(r);
-            if (!r.isEmpty() && r.width() > best.width() && r.height() < dp(110)) best = r;
-            if (cur.isClickable() && best.width() > n.r.width()) break;
-            cur = cur.getParent();
+    /**
+     * La ligne qui porte ce texte : la plus petite boîte affichée qui le contient et qui est
+     * nettement plus large que lui. Remonter les parents donnait parfois tout le menu.
+     */
+    private Rect ligneDe(Node n, List<Node> all) {
+        Rect best = null;
+        for (Node a : all) {
+            if (a == n) continue;
+            if (!a.r.contains(n.r)) continue;
+            if (a.r.width() < n.r.width() * 3 / 2) continue;
+            if (a.r.height() > n.r.height() * 3) continue;
+            if (a.r.height() > dp(90)) continue;
+            if (best == null || a.r.width() * a.r.height() < best.width() * best.height()) {
+                best = new Rect(a.r);
+            }
         }
-        return best;
-    }
-
-    // ---------- 1. le cache sur le texte du milieu ----------
-
-    /** La zone des phrases de l'écran vide, ou rien si elles ne sont pas là. */
-    private Rect zoneVide(SharedPreferences prefs, List<Node> all) {
-        if (!prefs.getBoolean("vide_on", true)) return null;
-
-        Rect zone = null;
-        for (Node n : all) {
-            if (n.label.isEmpty() || n.label.length() > 80) continue;
-            if (!contientUn(n.label, VIDE)) continue;
-            // seulement le milieu de l'écran : jamais la barre du haut ni celle du bas
-            if (n.r.centerY() < screenH * 0.18f || n.r.centerY() > screenH * 0.92f) continue;
-            if (zone == null) zone = new Rect(n.r);
-            else zone.union(n.r);
-        }
-        if (zone == null) return null;
-
-        int marge = dp(prefs.getInt("vide_marge", 14));
-        zone.inset(-marge, -marge);
-        if (prefs.getBoolean("vide_large", true)) { zone.left = 0; zone.right = screenW; }
-        if (zone.top < 0) zone.top = 0;
-        if (zone.bottom > screenH) zone.bottom = screenH;
-
-        return zone;
-    }
-
-    private void showMasks(List<Rect> rects, List<Integer> cols, List<Boolean> bloques) {
-
-        while (masks.size() > rects.size()) {
-            View v = masks.remove(masks.size() - 1);
-            try { wm.removeView(v); } catch (Exception ignored) { }
-        }
-        for (int i = 0; i < rects.size(); i++) {
-            Rect r = rects.get(i);
-            int color = cols.get(i);
-            boolean bloque = bloques.get(i);
-            int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
-            if (!bloque) flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    r.width(), r.height(), r.left, r.top,
-                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    flags, PixelFormat.OPAQUE);
-            lp.gravity = Gravity.TOP | Gravity.START;
-            try {
-                if (i < masks.size()) {
-                    View v = masks.get(i);
-                    v.setBackgroundColor(color);
-                    wm.updateViewLayout(v, lp);
-                } else {
-                    View v = new View(this);
-                    v.setBackgroundColor(color);
-                    final boolean b = bloque;
-                    v.setOnTouchListener((vv, ev) -> b);
-                    wm.addView(v, lp);
-                    masks.add(v);
-                }
-            } catch (Exception ignored) { }
-        }
+        if (best != null) return best;
+        // rien trouvé : on élargit la boîte du texte vers la gauche, où est la case à cocher
+        Rect r = new Rect(n.r);
+        r.left = Math.max(0, r.left - dp(56));
+        r.right = Math.min(screenW, r.right + dp(16));
+        return r;
     }
 
     private void clearMasks() {
         if (masks.isEmpty()) return;
-        for (View v : masks) {
+        for (View v : masks.values()) {
             try { wm.removeView(v); } catch (Exception ignored) { }
         }
         masks.clear();
-        lastCount = -1;
+        dernierEtat = "";
     }
 
     // ---------- 2. l'ouverture d'une étiquette ----------
