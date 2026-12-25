@@ -44,6 +44,9 @@ public class FeederService extends AccessibilityService {
             "nothing to read here", "open another feed", "add more feeds",
             "would you like to"};
 
+    /** La ligne « Lu » du menu de tri, à ne pas confondre avec « Non lu » ni « Lu récemment ». */
+    private static final String[] LU = {"lu", "read"};
+
     /** Ce qui prouve que le menu latéral est bien ouvert. */
     private static final String[] TIROIR_OUVERT = {
             "tous les flux", "all feeds", "articles sauvegardés", "articles sauvegardes",
@@ -108,28 +111,102 @@ public class FeederService extends AccessibilityService {
 
         List<Node> all = allNodes();
         ouvrirEtiquette(prefs, all);
-        cacherVide(prefs, all);
+        poserCaches(prefs, all);
+    }
+
+    /** Rassemble tout ce qu'il y a à cacher, puis pose les fenêtres d'un coup. */
+    private void poserCaches(SharedPreferences prefs, List<Node> all) {
+        boolean tiroir = tiroirOuvert(all);
+        List<Rect> rects = new ArrayList<>();
+        List<Integer> cols = new ArrayList<>();
+
+        if (!tiroir) {
+            Rect vide = zoneVide(prefs, all);
+            if (vide != null) { rects.add(vide); cols.add(couleur(prefs, "vide_col", "#000000")); }
+
+            Rect burger = zoneBurger(prefs, all);
+            if (burger != null) { rects.add(burger); cols.add(couleur(prefs, "burger_col", "#000000")); }
+        }
+        Rect lu = zoneLu(prefs, all);
+        if (lu != null) { rects.add(lu); cols.add(couleur(prefs, "lu_col", "#262B31")); }
+
+        showMasks(prefs, rects, cols);
+        if (rects.size() != lastCount) {
+            lastCount = rects.size();
+            log("Caches posés : " + rects.size());
+        }
+    }
+
+    private int couleur(SharedPreferences prefs, String cle, String defaut) {
+        try { return Color.parseColor(prefs.getString(cle, defaut).trim()); }
+        catch (Exception e) { return 0xFF000000; }
+    }
+
+    /** La ligne « Lu » du menu de tri : son nom est « lu » et rien d'autre. */
+    private Rect zoneLu(SharedPreferences prefs, List<Node> all) {
+        if (!prefs.getBoolean("lu_on", true)) return null;
+        Node trouve = null;
+        for (Node n : all) {
+            if (!estUn(n.label, LU)) continue;
+            trouve = n;
+            break;
+        }
+        if (trouve == null) return null;
+        Rect ligne = ligneDe(trouve);
+        if (ligne == null) return null;
+        int m = dp(prefs.getInt("lu_marge", 6));
+        ligne.inset(-m, -m);
+        return ligne;
+    }
+
+    /** Le ☰ en haut à gauche. */
+    private Rect zoneBurger(SharedPreferences prefs, List<Node> all) {
+        if (!prefs.getBoolean("burger_on", true)) return null;
+        Rect best = null;
+        for (Node n : all) {
+            if (n.r.centerY() > screenH * 0.14f) continue;
+            if (n.r.centerX() > screenW * 0.18f) continue;
+            if (n.r.width() > screenW * 0.25f || n.r.width() < dp(16)) continue;
+            if (best == null || n.r.width() > best.width()) best = new Rect(n.r);
+        }
+        if (best == null) return null;
+        int m = dp(prefs.getInt("burger_marge", 4));
+        best.inset(-m, -m);
+        if (best.left < 0) best.left = 0;
+        if (best.top < 0) best.top = 0;
+        return best;
+    }
+
+    /** La ligne entière qui porte ce texte : le premier parent nettement plus large. */
+    private Rect ligneDe(Node n) {
+        AccessibilityNodeInfo cur = n.node;
+        Rect best = new Rect(n.r);
+        for (int i = 0; i < 4 && cur != null; i++) {
+            Rect r = new Rect();
+            cur.getBoundsInScreen(r);
+            if (!r.isEmpty() && r.width() > best.width() && r.height() < dp(110)) best = r;
+            if (cur.isClickable() && best.width() > n.r.width()) break;
+            cur = cur.getParent();
+        }
+        return best;
     }
 
     // ---------- 1. le cache sur le texte du milieu ----------
 
-    /** Recouvre les phrases de l'écran vide, si elles sont là. */
-    private void cacherVide(SharedPreferences prefs, List<Node> all) {
-        if (!prefs.getBoolean("vide_on", true)) { clearMasks(); return; }
-        if (tiroirOuvert(all)) { clearMasks(); return; }
+    /** La zone des phrases de l'écran vide, ou rien si elles ne sont pas là. */
+    private Rect zoneVide(SharedPreferences prefs, List<Node> all) {
+        if (!prefs.getBoolean("vide_on", true)) return null;
 
         Rect zone = null;
-        int vus = 0;
         for (Node n : all) {
             if (n.label.isEmpty() || n.label.length() > 80) continue;
             if (!contientUn(n.label, VIDE)) continue;
             // seulement le milieu de l'écran : jamais la barre du haut ni celle du bas
             if (n.r.centerY() < screenH * 0.18f || n.r.centerY() > screenH * 0.92f) continue;
-            vus++;
             if (zone == null) zone = new Rect(n.r);
             else zone.union(n.r);
         }
-        if (zone == null) { clearMasks(); return; }
+        if (zone == null) return null;
 
         int marge = dp(prefs.getInt("vide_marge", 14));
         zone.inset(-marge, -marge);
@@ -137,19 +214,10 @@ public class FeederService extends AccessibilityService {
         if (zone.top < 0) zone.top = 0;
         if (zone.bottom > screenH) zone.bottom = screenH;
 
-        List<Rect> un = new ArrayList<>();
-        un.add(zone);
-        showMasks(prefs, un);
-        if (vus != lastCount) {
-            lastCount = vus;
-            log("Écran vide : " + vus + " ligne(s) cachée(s), hauteur " + zone.height() + " px");
-        }
+        return zone;
     }
 
-    private void showMasks(SharedPreferences prefs, List<Rect> rects) {
-        int color = 0xFF000000;
-        try { color = Color.parseColor(prefs.getString("vide_col", "#000000").trim()); }
-        catch (Exception ignored) { }
+    private void showMasks(SharedPreferences prefs, List<Rect> rects, List<Integer> cols) {
         boolean bloque = prefs.getBoolean("vide_bloque", true);
 
         while (masks.size() > rects.size()) {
@@ -158,6 +226,7 @@ public class FeederService extends AccessibilityService {
         }
         for (int i = 0; i < rects.size(); i++) {
             Rect r = rects.get(i);
+            int color = cols.get(i);
             int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
@@ -293,6 +362,13 @@ public class FeederService extends AccessibilityService {
     }
 
     // ---------- outils ----------
+
+    /** Le texte est exactement l'un de ceux-là : « lu » oui, « non lu » non. */
+    private boolean estUn(String label, String[] list) {
+        if (label.isEmpty()) return false;
+        for (String s : list) if (label.equals(s)) return true;
+        return false;
+    }
 
     private boolean contientUn(String label, String[] list) {
         for (String s : list) if (label.contains(s)) return true;

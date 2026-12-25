@@ -64,6 +64,20 @@ public class MainActivity extends Activity {
         number("vide_marge", 14, 0, 60, "Marge autour du texte (dp)");
         text("vide_col", "#000000", "Couleur du cache");
 
+        title("Menu de tri");
+        help("Dans le menu du haut (l'icône des trois traits à droite), la ligne « Lu » est "
+                + "recouverte dès qu'elle apparaît. Les autres lignes ne bougent pas.");
+        check("lu_on", "Cacher la ligne « Lu »", true);
+        number("lu_marge", 6, 0, 40, "Marge autour de la ligne (dp)");
+        text("lu_col", "#262B31", "Couleur du cache, à assortir au fond du menu");
+
+        title("Bouton ☰ du haut");
+        help("Le bouton des trois barres, en haut à gauche, est recouvert. Les raccourcis du "
+                + "bureau continuent d'ouvrir le menu quand ils en ont besoin.");
+        check("burger_on", "Cacher le bouton ☰", true);
+        number("burger_marge", 4, 0, 40, "Marge autour du bouton (dp)");
+        text("burger_col", "#000000", "Couleur du cache");
+
         title("Raccourci vers une étiquette");
         help("Écris le nom d'une étiquette exactement comme Feeder l'affiche dans son menu "
                 + "— « Média », « Vidéo »… — puis crée le raccourci. En appuyant dessus sur "
