@@ -1,0 +1,315 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :preBuild UP-TO-DATE
+> Task :preDebugBuild UP-TO-DATE
+> Task :mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :generateDebugResValues
+> Task :checkDebugAarMetadata
+> Task :javaPreCompileDebug
+> Task :mapDebugSourceSetPaths
+> Task :generateDebugResources
+> Task :packageDebugResources
+> Task :mergeDebugResources
+> Task :createDebugCompatibleScreenManifests
+> Task :extractDeepLinksDebug
+> Task :parseDebugLocalResources
+> Task :processDebugMainManifest
+> Task :processDebugManifest
+> Task :mergeDebugShaders
+> Task :compileDebugShaders NO-SOURCE
+> Task :generateDebugAssets UP-TO-DATE
+> Task :processDebugManifestForPackage
+> Task :mergeDebugAssets
+> Task :compressDebugAssets
+> Task :desugarDebugFileDependencies
+> Task :processDebugJavaRes NO-SOURCE
+> Task :checkDebugDuplicateClasses
+> Task :mergeDebugStartupProfile
+> Task :mergeExtDexDebug
+> Task :mergeLibDexDebug
+> Task :mergeDebugJniLibFolders
+> Task :mergeDebugJavaResource
+> Task :mergeDebugNativeLibs NO-SOURCE
+> Task :processDebugResources
+> Task :stripDebugDebugSymbols NO-SOURCE
+
+> Task :compileDebugJavaWithJavac
+Note: /home/runner/work/Masque-whatsapp/Masque-whatsapp/src/main/java/com/perso/wamasque/MaskService.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :dexBuilderDebug
+> Task :mergeDebugGlobalSynthetics
+> Task :mergeProjectDexDebug
+> Task :validateSigningDebug
+> Task :writeDebugAppMetadata
+> Task :writeDebugSigningConfigVersions
+> Task :couleur:preBuild UP-TO-DATE
+> Task :couleur:preDebugBuild UP-TO-DATE
+> Task :couleur:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :couleur:javaPreCompileDebug
+> Task :couleur:checkDebugAarMetadata
+> Task :couleur:generateDebugResValues
+> Task :couleur:mapDebugSourceSetPaths
+> Task :couleur:generateDebugResources
+> Task :couleur:mergeDebugResources
+> Task :couleur:packageDebugResources
+> Task :couleur:createDebugCompatibleScreenManifests
+> Task :couleur:parseDebugLocalResources
+> Task :couleur:extractDeepLinksDebug
+> Task :couleur:processDebugMainManifest
+> Task :couleur:processDebugManifest
+> Task :couleur:mergeDebugShaders
+> Task :couleur:processDebugManifestForPackage
+> Task :couleur:compileDebugShaders NO-SOURCE
+> Task :packageDebug
+> Task :createDebugApkListingFileRedirect
+> Task :assembleDebug
+> Task :couleur:generateDebugAssets UP-TO-DATE
+> Task :couleur:mergeDebugAssets
+> Task :couleur:compressDebugAssets
+> Task :couleur:desugarDebugFileDependencies
+> Task :couleur:processDebugJavaRes NO-SOURCE
+> Task :couleur:mergeDebugJavaResource
+> Task :couleur:checkDebugDuplicateClasses
+> Task :couleur:mergeDebugStartupProfile
+> Task :couleur:mergeExtDexDebug
+> Task :couleur:mergeDebugJniLibFolders
+> Task :couleur:mergeDebugNativeLibs NO-SOURCE
+> Task :couleur:mergeLibDexDebug
+> Task :couleur:stripDebugDebugSymbols NO-SOURCE
+> Task :couleur:validateSigningDebug
+> Task :couleur:writeDebugAppMetadata
+> Task :couleur:writeDebugSigningConfigVersions
+> Task :feeder:preBuild UP-TO-DATE
+> Task :feeder:preDebugBuild UP-TO-DATE
+> Task :feeder:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :feeder:javaPreCompileDebug
+> Task :feeder:checkDebugAarMetadata
+> Task :feeder:generateDebugResValues
+> Task :feeder:mapDebugSourceSetPaths
+> Task :feeder:generateDebugResources
+> Task :couleur:processDebugResources
+> Task :feeder:mergeDebugResources
+> Task :feeder:packageDebugResources
+> Task :couleur:compileDebugJavaWithJavac
+> Task :couleur:dexBuilderDebug
+> Task :couleur:mergeDebugGlobalSynthetics
+> Task :feeder:createDebugCompatibleScreenManifests
+> Task :feeder:parseDebugLocalResources
+> Task :feeder:extractDeepLinksDebug
+> Task :couleur:mergeProjectDexDebug
+> Task :feeder:processDebugMainManifest
+> Task :feeder:processDebugManifest
+> Task :feeder:mergeDebugShaders
+> Task :feeder:processDebugManifestForPackage
+> Task :feeder:compileDebugShaders NO-SOURCE
+> Task :feeder:generateDebugAssets UP-TO-DATE
+> Task :feeder:mergeDebugAssets
+> Task :feeder:compressDebugAssets
+> Task :feeder:desugarDebugFileDependencies
+> Task :feeder:processDebugJavaRes NO-SOURCE
+> Task :feeder:mergeDebugJavaResource
+> Task :couleur:packageDebug
+> Task :couleur:createDebugApkListingFileRedirect
+> Task :couleur:assembleDebug
+> Task :feeder:checkDebugDuplicateClasses
+> Task :feeder:mergeDebugStartupProfile
+> Task :feeder:mergeExtDexDebug
+> Task :feeder:mergeLibDexDebug
+> Task :feeder:mergeDebugJniLibFolders
+> Task :feeder:mergeDebugNativeLibs NO-SOURCE
+> Task :feeder:stripDebugDebugSymbols NO-SOURCE
+> Task :feeder:validateSigningDebug
+> Task :feeder:writeDebugAppMetadata
+> Task :feeder:writeDebugSigningConfigVersions
+> Task :kiwi:preBuild UP-TO-DATE
+> Task :kiwi:preDebugBuild UP-TO-DATE
+> Task :kiwi:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :kiwi:javaPreCompileDebug
+> Task :kiwi:checkDebugAarMetadata
+> Task :kiwi:generateDebugResValues
+> Task :kiwi:mapDebugSourceSetPaths
+> Task :kiwi:generateDebugResources
+> Task :feeder:processDebugResources
+> Task :kiwi:mergeDebugResources
+
+> Task :feeder:compileDebugJavaWithJavac
+Note: /home/runner/work/Masque-whatsapp/Masque-whatsapp/feeder/src/main/java/com/perso/feedermasque/FeederService.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :feeder:dexBuilderDebug
+> Task :feeder:mergeDebugGlobalSynthetics
+> Task :kiwi:packageDebugResources
+> Task :kiwi:createDebugCompatibleScreenManifests
+> Task :kiwi:extractDeepLinksDebug
+> Task :kiwi:parseDebugLocalResources
+> Task :kiwi:processDebugMainManifest
+> Task :feeder:mergeProjectDexDebug
+> Task :kiwi:processDebugManifest
+> Task :kiwi:mergeDebugShaders
+> Task :kiwi:compileDebugShaders NO-SOURCE
+> Task :kiwi:generateDebugAssets UP-TO-DATE
+> Task :kiwi:mergeDebugAssets
+> Task :kiwi:compressDebugAssets
+> Task :kiwi:desugarDebugFileDependencies
+> Task :kiwi:processDebugJavaRes NO-SOURCE
+> Task :feeder:packageDebug
+> Task :kiwi:processDebugManifestForPackage
+> Task :kiwi:mergeDebugJavaResource
+> Task :feeder:createDebugApkListingFileRedirect
+> Task :feeder:assembleDebug
+> Task :kiwi:mergeDebugStartupProfile
+> Task :kiwi:checkDebugDuplicateClasses
+> Task :kiwi:mergeDebugJniLibFolders
+> Task :kiwi:mergeExtDexDebug
+> Task :kiwi:mergeDebugNativeLibs NO-SOURCE
+> Task :kiwi:stripDebugDebugSymbols NO-SOURCE
+> Task :kiwi:validateSigningDebug
+> Task :kiwi:mergeLibDexDebug
+> Task :kiwi:writeDebugAppMetadata
+> Task :kiwi:writeDebugSigningConfigVersions
+> Task :playlist:preBuild UP-TO-DATE
+> Task :playlist:preDebugBuild UP-TO-DATE
+> Task :playlist:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :playlist:javaPreCompileDebug
+> Task :playlist:checkDebugAarMetadata
+> Task :playlist:generateDebugResValues
+> Task :playlist:mapDebugSourceSetPaths
+> Task :playlist:generateDebugResources
+> Task :playlist:mergeDebugResources
+> Task :playlist:packageDebugResources
+> Task :kiwi:processDebugResources
+> Task :playlist:createDebugCompatibleScreenManifests
+> Task :playlist:parseDebugLocalResources
+
+> Task :kiwi:compileDebugJavaWithJavac
+Note: /home/runner/work/Masque-whatsapp/Masque-whatsapp/kiwi/src/main/java/com/perso/kiwimasque/KiwiService.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :kiwi:dexBuilderDebug
+> Task :kiwi:mergeDebugGlobalSynthetics
+> Task :playlist:extractDeepLinksDebug
+> Task :playlist:processDebugMainManifest
+> Task :kiwi:mergeProjectDexDebug
+> Task :playlist:processDebugManifest
+> Task :playlist:processDebugManifestForPackage
+> Task :playlist:mergeDebugShaders
+> Task :playlist:compileDebugShaders NO-SOURCE
+> Task :playlist:generateDebugAssets UP-TO-DATE
+> Task :playlist:mergeDebugAssets
+> Task :playlist:compressDebugAssets
+> Task :kiwi:packageDebug
+> Task :kiwi:createDebugApkListingFileRedirect
+> Task :kiwi:assembleDebug
+> Task :playlist:desugarDebugFileDependencies
+> Task :playlist:processDebugJavaRes NO-SOURCE
+> Task :playlist:mergeDebugJavaResource
+> Task :playlist:checkDebugDuplicateClasses
+> Task :playlist:mergeDebugStartupProfile
+> Task :playlist:mergeExtDexDebug
+> Task :playlist:mergeDebugJniLibFolders
+> Task :playlist:mergeDebugNativeLibs NO-SOURCE
+> Task :playlist:mergeLibDexDebug
+> Task :playlist:stripDebugDebugSymbols NO-SOURCE
+> Task :playlist:validateSigningDebug
+> Task :playlist:writeDebugAppMetadata
+> Task :playlist:writeDebugSigningConfigVersions
+> Task :podcast:preBuild UP-TO-DATE
+> Task :podcast:preDebugBuild UP-TO-DATE
+> Task :podcast:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :podcast:javaPreCompileDebug
+> Task :podcast:checkDebugAarMetadata
+> Task :podcast:generateDebugResValues
+> Task :podcast:mapDebugSourceSetPaths
+> Task :podcast:generateDebugResources
+> Task :podcast:packageDebugResources
+> Task :podcast:mergeDebugResources
+> Task :podcast:parseDebugLocalResources
+> Task :podcast:createDebugCompatibleScreenManifests
+> Task :podcast:extractDeepLinksDebug
+> Task :playlist:processDebugResources
+> Task :podcast:processDebugMainManifest
+> Task :playlist:compileDebugJavaWithJavac
+> Task :playlist:dexBuilderDebug
+> Task :playlist:mergeDebugGlobalSynthetics
+> Task :podcast:processDebugManifest
+> Task :playlist:mergeProjectDexDebug
+> Task :podcast:mergeDebugShaders
+> Task :podcast:processDebugManifestForPackage
+> Task :podcast:compileDebugShaders NO-SOURCE
+> Task :podcast:generateDebugAssets UP-TO-DATE
+> Task :podcast:mergeDebugAssets
+> Task :podcast:compressDebugAssets
+> Task :podcast:desugarDebugFileDependencies
+> Task :playlist:packageDebug
+> Task :playlist:createDebugApkListingFileRedirect
+> Task :playlist:assembleDebug
+> Task :podcast:processDebugJavaRes NO-SOURCE
+> Task :podcast:mergeDebugJavaResource
+> Task :podcast:mergeDebugStartupProfile
+> Task :podcast:checkDebugDuplicateClasses
+> Task :podcast:mergeDebugJniLibFolders
+> Task :podcast:mergeExtDexDebug
+> Task :podcast:mergeDebugNativeLibs NO-SOURCE
+> Task :podcast:stripDebugDebugSymbols NO-SOURCE
+> Task :podcast:mergeLibDexDebug
+> Task :podcast:validateSigningDebug
+> Task :podcast:writeDebugAppMetadata
+> Task :podcast:writeDebugSigningConfigVersions
+> Task :tgs:preBuild UP-TO-DATE
+> Task :tgs:preDebugBuild UP-TO-DATE
+> Task :tgs:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :tgs:checkDebugAarMetadata
+> Task :tgs:javaPreCompileDebug
+> Task :podcast:processDebugResources
+> Task :tgs:generateDebugResValues
+> Task :podcast:compileDebugJavaWithJavac
+> Task :podcast:dexBuilderDebug
+> Task :podcast:mergeDebugGlobalSynthetics
+> Task :tgs:mapDebugSourceSetPaths
+> Task :podcast:mergeProjectDexDebug
+> Task :tgs:generateDebugResources
+> Task :tgs:mergeDebugResources
+> Task :tgs:packageDebugResources
+> Task :podcast:packageDebug
+> Task :podcast:createDebugApkListingFileRedirect
+> Task :podcast:assembleDebug
+> Task :tgs:parseDebugLocalResources
+> Task :tgs:createDebugCompatibleScreenManifests
+> Task :tgs:extractDeepLinksDebug
+> Task :tgs:processDebugMainManifest
+> Task :tgs:processDebugManifest
+> Task :tgs:processDebugManifestForPackage
+> Task :tgs:mergeDebugShaders
+> Task :tgs:compileDebugShaders NO-SOURCE
+> Task :tgs:generateDebugAssets UP-TO-DATE
+> Task :tgs:mergeDebugAssets
+> Task :tgs:compressDebugAssets
+> Task :tgs:desugarDebugFileDependencies
+> Task :tgs:processDebugJavaRes NO-SOURCE
+> Task :tgs:mergeDebugStartupProfile
+> Task :tgs:checkDebugDuplicateClasses
+> Task :tgs:mergeDebugJavaResource
+> Task :tgs:mergeDebugJniLibFolders
+> Task :tgs:mergeExtDexDebug
+> Task :tgs:mergeLibDexDebug
+> Task :tgs:mergeDebugNativeLibs NO-SOURCE
+> Task :tgs:stripDebugDebugSymbols NO-SOURCE
+> Task :tgs:validateSigningDebug
+> Task :tgs:writeDebugAppMetadata
+> Task :tgs:writeDebugSigningConfigVersions
+> Task :tgs:processDebugResources
+
+> Task :tgs:compileDebugJavaWithJavac
+Note: /home/runner/work/Masque-whatsapp/Masque-whatsapp/tgs/src/main/java/com/perso/tgsmasque/BarService.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :tgs:dexBuilderDebug
+> Task :tgs:mergeDebugGlobalSynthetics
+> Task :tgs:mergeProjectDexDebug
+> Task :tgs:packageDebug
+> Task :tgs:createDebugApkListingFileRedirect
+> Task :tgs:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798230777705.json
+
+BUILD SUCCESSFUL in 22s
+231 actionable tasks: 231 executed
