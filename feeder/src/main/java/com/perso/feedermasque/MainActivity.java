@@ -1,0 +1,246 @@
+package com.perso.feedermasque;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Icon;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+
+    private SharedPreferences prefs;
+    private TextView status;
+    private TextView journal;
+    private LinearLayout root;
+    private EditText etiquette;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences(FeederService.PREFS, MODE_PRIVATE);
+        int pad = dp(16);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, pad, pad, dp(40));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(root);
+        setContentView(scroll);
+
+        status = new TextView(this);
+        status.setTextSize(17);
+        status.setPadding(0, 0, 0, dp(10));
+        root.addView(status);
+        button("Ouvrir les réglages d'accessibilité",
+                () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+
+        title("Cache de l'écran vide");
+        help("Quand Feeder n'a rien à afficher, il écrit « Rien à lire ici » au milieu de "
+                + "l'écran, avec deux liens en dessous. L'application pose un cache par-dessus "
+                + "dès que ce texte apparaît.");
+        check("vide_on", "Activer le cache", true);
+        check("vide_large", "Cache sur toute la largeur de l'écran", true);
+        check("vide_bloque", "Empêcher d'appuyer sur les liens cachés", true);
+        number("vide_marge", 14, 0, 60, "Marge autour du texte (dp)");
+        text("vide_col", "#000000", "Couleur du cache");
+
+        title("Raccourci vers une étiquette");
+        help("Écris le nom d'une étiquette exactement comme Feeder l'affiche dans son menu "
+                + "— « Média », « Vidéo »… — puis crée le raccourci. En appuyant dessus sur "
+                + "le bureau, Feeder s'ouvre et l'application va directement à cette liste.\n\n"
+                + "Tu peux en créer plusieurs : change le nom et appuie de nouveau.");
+        etiquette = new EditText(this);
+        etiquette.setHint("Nom de l'étiquette");
+        etiquette.setSingleLine(true);
+        etiquette.setText(prefs.getString("derniere", ""));
+        root.addView(etiquette);
+        button("Créer le raccourci sur le bureau", this::creerRaccourci);
+        button("Essayer tout de suite", () -> {
+            String e = etiquette.getText().toString().trim();
+            if (e.isEmpty()) { toast("Écris d'abord un nom d'étiquette"); return; }
+            prefs.edit().putString("derniere", e).apply();
+            Intent i = new Intent(this, ShortcutActivity.class);
+            i.putExtra(ShortcutActivity.EXTRA, e);
+            startActivity(i);
+        });
+        number("etq_essais", 10, 2, 30, "Nombre de tentatives avant d'abandonner");
+        number("etq_pause", 450, 150, 2000, "Attente entre deux tentatives (millisecondes)");
+
+        title("Application");
+        text("pkg", FeederService.DEFAULT_PKG, "Nom du paquet de Feeder");
+        help("À ne changer que si ton Feeder vient d'ailleurs que de F-Droid ou du Play Store.");
+
+        title("Diagnostic");
+        journal = new TextView(this);
+        journal.setTextSize(13);
+        journal.setTypeface(Typeface.MONOSPACE);
+        root.addView(journal);
+        button("Rafraîchir le journal", this::refresh);
+        help("Si une étiquette ne s'ouvre pas, ouvre le menu de Feeder à la main, reviens "
+                + "ici et regarde le journal : il dit ce que le service a vu.");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refresh();
+    }
+
+    private void refresh() {
+        status.setText(FeederService.running
+                ? "Service actif ✓"
+                : "Service inactif — active « Feeder Masque » dans l'accessibilité");
+        if (journal != null) journal.setText(FeederService.journal());
+    }
+
+    private void creerRaccourci() {
+        String e = etiquette.getText().toString().trim();
+        if (e.isEmpty()) { toast("Écris d'abord un nom d'étiquette"); return; }
+        prefs.edit().putString("derniere", e).apply();
+
+        ShortcutManager sm = getSystemService(ShortcutManager.class);
+        if (sm == null || !sm.isRequestPinShortcutSupported()) {
+            toast("Ton lanceur n'accepte pas les raccourcis automatiques.\n"
+                    + "Ajoute-le à la main depuis la liste des raccourcis.");
+            return;
+        }
+        Intent i = new Intent(this, ShortcutActivity.class);
+        i.setAction(Intent.ACTION_VIEW);
+        i.putExtra(ShortcutActivity.EXTRA, e);
+
+        ShortcutInfo info = new ShortcutInfo.Builder(this, "etq_" + e.toLowerCase(Locale.ROOT))
+                .setShortLabel(e)
+                .setLongLabel(e + " — Feeder")
+                .setIcon(Icon.createWithBitmap(icone(e)))
+                .setIntent(i)
+                .build();
+        sm.requestPinShortcut(info, null);
+        toast("Raccourci « " + e + " » proposé à ton écran d'accueil");
+    }
+
+    /** Une pastille sombre portant l'initiale de l'étiquette. */
+    private Bitmap icone(String nom) {
+        int s = dp(108);
+        Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFF15161A);
+        c.drawRoundRect(new RectF(0, 0, s, s), s * 0.24f, s * 0.24f, p);
+        p.setColor(Color.WHITE);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        p.setTextSize(s * 0.52f);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        float y = s / 2f - (fm.ascent + fm.descent) / 2f;
+        c.drawText(nom.substring(0, 1).toUpperCase(Locale.ROOT), s / 2f, y, p);
+        return b;
+    }
+
+    // ---------- petits éléments de réglage ----------
+
+    private void title(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(19);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(0, dp(22), 0, dp(4));
+        root.addView(t);
+    }
+
+    private void help(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(13);
+        t.setAlpha(0.75f);
+        t.setPadding(0, 0, 0, dp(6));
+        root.addView(t);
+    }
+
+    private void button(String s, Runnable r) {
+        Button b = new Button(this);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> r.run());
+        root.addView(b);
+    }
+
+    private void check(String key, String label, boolean def) {
+        CheckBox c = new CheckBox(this);
+        c.setText(label);
+        c.setChecked(prefs.getBoolean(key, def));
+        c.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean(key, on).apply());
+        root.addView(c);
+    }
+
+    private void text(String key, String def, String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(13);
+        t.setPadding(0, dp(8), 0, 0);
+        root.addView(t);
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setText(prefs.getString(key, def));
+        e.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            public void afterTextChanged(Editable s) {
+                prefs.edit().putString(key, s.toString()).apply();
+            }
+        });
+        root.addView(e);
+    }
+
+    private void number(String key, int def, int min, int max, String label) {
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextSize(13);
+        t.setPadding(0, dp(8), 0, 0);
+        root.addView(t);
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        e.setText(String.valueOf(prefs.getInt(key, def)));
+        e.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            public void afterTextChanged(Editable s) {
+                try {
+                    int v = Integer.parseInt(s.toString().trim());
+                    if (v < min) v = min;
+                    if (v > max) v = max;
+                    prefs.edit().putInt(key, v).apply();
+                } catch (Exception ignored) { }
+            }
+        });
+        root.addView(e);
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density);
+    }
+}

@@ -10,3 +10,5 @@ include(":kiwi")
 include(":podcast")
 include(":playlist")
 include(":tgs")
+
+include(":feeder")

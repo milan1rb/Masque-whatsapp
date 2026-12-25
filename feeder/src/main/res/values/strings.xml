@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Feeder Masque</string>
+    <string name="service_desc">Dans Feeder, cache le texte du milieu quand la liste est vide, et ouvre une étiquette depuis un raccourci du bureau.</string>
+</resources>
