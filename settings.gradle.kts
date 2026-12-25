@@ -12,3 +12,5 @@ include(":playlist")
 include(":tgs")
 
 include(":feeder")
+
+include(":couleur")

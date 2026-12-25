@@ -41,6 +41,7 @@ jobs:
           cp playlist/build/outputs/apk/debug/*.apk PlaylistsSpotify.apk
           cp tgs/build/outputs/apk/debug/*.apk TgSignalMasque.apk
           cp feeder/build/outputs/apk/debug/*.apk FeederMasque.apk
+          cp couleur/build/outputs/apk/debug/*.apk CouleurMasque.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apks
@@ -51,6 +52,7 @@ jobs:
             PlaylistsSpotify.apk
             TgSignalMasque.apk
             FeederMasque.apk
+            CouleurMasque.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -62,4 +64,5 @@ jobs:
             PlaylistsSpotify.apk
             TgSignalMasque.apk
             FeederMasque.apk
+            CouleurMasque.apk
           make_latest: true
