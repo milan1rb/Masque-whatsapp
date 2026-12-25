@@ -128,18 +128,33 @@ public class FeederService extends AccessibilityService {
         boolean tiroir = tiroirOuvert(all);
         List<Rect> rects = new ArrayList<>();
         List<Integer> cols = new ArrayList<>();
+        List<Boolean> bloque = new ArrayList<>();
 
         if (!tiroir) {
             Rect vide = zoneVide(prefs, all);
-            if (vide != null) { rects.add(vide); cols.add(couleur(prefs, "vide_col", "#000000")); }
-
-            Rect burger = zoneBurger(prefs, all);
-            if (burger != null) { rects.add(burger); cols.add(couleur(prefs, "burger_col", "#000000")); }
+            if (vide != null) {
+                rects.add(vide);
+                cols.add(couleur(prefs, "vide_col", "#000000"));
+                bloque.add(prefs.getBoolean("vide_bloque", true));
+            }
+            Rect barre = zoneBarre(prefs, all);
+            if (barre != null) {
+                rects.add(barre);
+                cols.add(couleur(prefs, "burger_col", "#000000"));
+                // toute la barre cachée : on laisse passer les appuis, sinon la loupe,
+                // le tri et le ⋮ deviendraient inutilisables
+                bloque.add(prefs.getBoolean("barre_bloque",
+                        !prefs.getBoolean("barre_tout", true)));
+            }
         }
         Rect lu = zoneLu(prefs, all);
-        if (lu != null) { rects.add(lu); cols.add(couleur(prefs, "lu_col", "#262B31")); }
+        if (lu != null) {
+            rects.add(lu);
+            cols.add(couleur(prefs, "lu_col", "#262B31"));
+            bloque.add(prefs.getBoolean("lu_bloque", true));
+        }
 
-        showMasks(prefs, rects, cols);
+        showMasks(rects, cols, bloque);
         if (rects.size() != lastCount) {
             lastCount = rects.size();
             log("Caches posés : " + rects.size());
@@ -168,9 +183,21 @@ public class FeederService extends AccessibilityService {
         return ligne;
     }
 
-    /** Le ☰ en haut à gauche. */
-    private Rect zoneBurger(SharedPreferences prefs, List<Node> all) {
+    /** La barre du haut : soit entière, soit le seul bouton ☰. */
+    private Rect zoneBarre(SharedPreferences prefs, List<Node> all) {
         if (!prefs.getBoolean("burger_on", true)) return null;
+        if (prefs.getBoolean("barre_tout", true)) {
+            int bas = 0;
+            for (Node n : all) {
+                if (n.r.centerY() > screenH * 0.14f) continue;
+                if (n.r.height() > dp(120)) continue;
+                if (n.r.bottom > bas) bas = n.r.bottom;
+            }
+            if (bas == 0) return null;
+            bas += dp(prefs.getInt("barre_marge", 6));
+            int haut = prefs.getBoolean("barre_statut", false) ? 0 : dp(prefs.getInt("barre_haut", 0));
+            return new Rect(0, haut, screenW, Math.min(bas, screenH));
+        }
         Rect best = null;
         for (Node n : all) {
             if (n.r.centerY() > screenH * 0.14f) continue;
@@ -226,8 +253,7 @@ public class FeederService extends AccessibilityService {
         return zone;
     }
 
-    private void showMasks(SharedPreferences prefs, List<Rect> rects, List<Integer> cols) {
-        boolean bloque = prefs.getBoolean("vide_bloque", true);
+    private void showMasks(List<Rect> rects, List<Integer> cols, List<Boolean> bloques) {
 
         while (masks.size() > rects.size()) {
             View v = masks.remove(masks.size() - 1);
@@ -236,6 +262,7 @@ public class FeederService extends AccessibilityService {
         for (int i = 0; i < rects.size(); i++) {
             Rect r = rects.get(i);
             int color = cols.get(i);
+            boolean bloque = bloques.get(i);
             int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
@@ -253,7 +280,8 @@ public class FeederService extends AccessibilityService {
                 } else {
                     View v = new View(this);
                     v.setBackgroundColor(color);
-                    if (bloque) v.setOnTouchListener((vv, ev) -> true);
+                    final boolean b = bloque;
+                    v.setOnTouchListener((vv, ev) -> b);
                     wm.addView(v, lp);
                     masks.add(v);
                 }

@@ -79,13 +79,20 @@ public class MainActivity extends Activity {
                 + "recouverte dès qu'elle apparaît. Les autres lignes ne bougent pas.");
         check("lu_on", "Cacher la ligne « Lu »", true);
         number("lu_marge", 6, 0, 40, "Marge autour de la ligne (dp)");
+        check("lu_bloque", "Empêcher d'appuyer sur la ligne cachée", true);
         text("lu_col", "#262B31", "Couleur du cache, à assortir au fond du menu");
 
-        title("Bouton ☰ du haut");
-        help("Le bouton des trois barres, en haut à gauche, est recouvert. Les raccourcis du "
-                + "bureau continuent d'ouvrir le menu quand ils en ont besoin.");
-        check("burger_on", "Cacher le bouton ☰", true);
-        number("burger_marge", 4, 0, 40, "Marge autour du bouton (dp)");
+        title("Barre du haut");
+        help("Toute la barre du haut est recouverte : le ☰, le titre, la loupe, le tri et le ⋮. "
+                + "Les appuis passent quand même au travers, pour que la loupe et le tri "
+                + "restent utilisables à l'aveugle. Décoche « toute la barre » pour ne cacher "
+                + "que le bouton ☰.");
+        check("burger_on", "Cacher la barre du haut", true);
+        check("barre_tout", "Toute la barre, et pas seulement le ☰", true);
+        check("barre_bloque", "Empêcher aussi les appuis dessus", false);
+        number("barre_marge", 6, 0, 40, "Marge sous la barre (dp)");
+        number("barre_haut", 0, 0, 120, "Laisser visible en haut, sous l'heure (dp)");
+        number("burger_marge", 4, 0, 40, "Marge autour du ☰ seul (dp)");
         text("burger_col", "#000000", "Couleur du cache");
 
         title("Raccourci vers une étiquette");
