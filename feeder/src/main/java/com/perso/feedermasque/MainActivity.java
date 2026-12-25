@@ -93,14 +93,19 @@ public class MainActivity extends Activity {
         title("Raccourci vers une étiquette");
         help("Écris le nom d'une étiquette exactement comme Feeder l'affiche dans son menu "
                 + "— « Média », « Vidéo »… — puis crée le raccourci. En appuyant dessus sur "
-                + "le bureau, Feeder s'ouvre et l'application va directement à cette liste.\n\n"
+                + "le bureau, Feeder s'ouvre directement sur cette liste.\n\n"
                 + "Tu peux en créer plusieurs : change le nom et appuie de nouveau.");
         etiquette = new EditText(this);
         etiquette.setHint("Nom de l'étiquette");
         etiquette.setSingleLine(true);
         etiquette.setText(prefs.getString("derniere", ""));
         root.addView(etiquette);
-        button("Créer le raccourci sur le bureau", this::creerRaccourci);
+        button("Créer le raccourci sur le bureau", () -> creerRaccourci(
+                etiquette.getText().toString().trim(), ShortcutActivity.ID_AUCUN));
+        button("Raccourci « Tous les flux »", () -> creerRaccourci(
+                "Tous les flux", ShortcutActivity.ID_TOUS));
+        button("Raccourci « Articles sauvegardés »", () -> creerRaccourci(
+                "Articles sauvegardés", ShortcutActivity.ID_SAUVEGARDES));
         button("Essayer tout de suite", () -> {
             String e = etiquette.getText().toString().trim();
             if (e.isEmpty()) { toast("Écris d'abord un nom d'étiquette"); return; }
@@ -109,6 +114,12 @@ public class MainActivity extends Activity {
             i.putExtra(ShortcutActivity.EXTRA, e);
             startActivity(i);
         });
+        check("lien_direct", "Passer par le lien direct de Feeder", true);
+        help("Feeder sait ouvrir une liste par une simple adresse, sans que rien n'ait besoin "
+                + "d'appuyer sur son menu. C'est instantané et sans surprise. Décoche cette "
+                + "case pour revenir à l'ancienne méthode, qui ouvre le menu et appuie sur la "
+                + "ligne — elle ne sert que si ta version de Feeder ignore ces adresses. Les "
+                + "deux réglages ci-dessous ne concernent qu'elle.");
         number("etq_essais", 10, 2, 30, "Nombre de tentatives avant d'abandonner");
         number("etq_pause", 450, 150, 2000, "Attente entre deux tentatives (millisecondes)");
 
@@ -189,10 +200,9 @@ public class MainActivity extends Activity {
         if (journal != null) journal.setText(FeederService.journal());
     }
 
-    private void creerRaccourci() {
-        String e = etiquette.getText().toString().trim();
+    private void creerRaccourci(String e, long id) {
         if (e.isEmpty()) { toast("Écris d'abord un nom d'étiquette"); return; }
-        prefs.edit().putString("derniere", e).apply();
+        if (id == ShortcutActivity.ID_AUCUN) prefs.edit().putString("derniere", e).apply();
 
         ShortcutManager sm = getSystemService(ShortcutManager.class);
         if (sm == null || !sm.isRequestPinShortcutSupported()) {
@@ -203,6 +213,7 @@ public class MainActivity extends Activity {
         Intent i = new Intent(this, ShortcutActivity.class);
         i.setAction(Intent.ACTION_VIEW);
         i.putExtra(ShortcutActivity.EXTRA, e);
+        if (id != ShortcutActivity.ID_AUCUN) i.putExtra(ShortcutActivity.EXTRA_ID, id);
 
         ShortcutInfo info = new ShortcutInfo.Builder(this, "etq_" + e.toLowerCase(Locale.ROOT))
                 .setShortLabel(e)
