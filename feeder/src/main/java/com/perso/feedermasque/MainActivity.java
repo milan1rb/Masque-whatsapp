@@ -74,14 +74,6 @@ public class MainActivity extends Activity {
         number("vide_marge", 14, 0, 60, "Marge autour du texte (dp)");
         text("vide_col", "#000000", "Couleur du cache");
 
-        title("Menu de tri");
-        help("Dans le menu du haut (l'icône des trois traits à droite), la ligne « Lu » est "
-                + "recouverte dès qu'elle apparaît. Les autres lignes ne bougent pas.");
-        check("lu_on", "Cacher la ligne « Lu »", true);
-        number("lu_marge", 6, 0, 40, "Marge autour de la ligne (dp)");
-        check("lu_bloque", "Empêcher d'appuyer sur la ligne cachée", true);
-        text("lu_col", "#262B31", "Couleur du cache, à assortir au fond du menu");
-
         title("Barre du haut");
         help("Toute la barre du haut est recouverte : le ☰, le titre, la loupe, le tri et le ⋮. "
                 + "Le cache avale les appuis, donc rien dessous ne réagit. Décoche la case "

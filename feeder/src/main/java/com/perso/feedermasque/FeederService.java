@@ -44,9 +44,6 @@ public class FeederService extends AccessibilityService {
             "nothing to read here", "open another feed", "add more feeds",
             "would you like to"};
 
-    /** La ligne « Lu » du menu de tri, à ne pas confondre avec « Non lu » ni « Lu récemment ». */
-    private static final String[] LU = {"lu", "read"};
-
     /** Ce qui prouve que le menu latéral est bien ouvert. */
     private static final String[] TIROIR_OUVERT = {
             "tous les flux", "all feeds", "articles sauvegardés", "articles sauvegardes",
@@ -140,11 +137,6 @@ public class FeederService extends AccessibilityService {
                     // un cache n'est pas une zone cliquable : il avale les appuis
                     prefs.getBoolean("barre_bloque", true)));
         }
-        Rect lu = zoneLu(prefs, all);
-        if (lu != null) voulus.put("lu", new Cache(lu,
-                couleur(prefs, "lu_col", "#262B31"),
-                prefs.getBoolean("lu_bloque", true)));
-
         appliquer(voulus);
         String etat = voulus.keySet().toString();
         if (!etat.equals(dernierEtat)) {
@@ -200,23 +192,6 @@ public class FeederService extends AccessibilityService {
         catch (Exception e) { return 0xFF000000; }
     }
 
-    /** La ligne « Lu » du menu de tri : son nom est « lu » et rien d'autre. */
-    private Rect zoneLu(SharedPreferences prefs, List<Node> all) {
-        if (!prefs.getBoolean("lu_on", true)) return null;
-        Node trouve = null;
-        for (Node n : all) {
-            if (!estUn(n.label, LU)) continue;
-            trouve = n;
-            break;
-        }
-        if (trouve == null) return null;
-        Rect ligne = ligneDe(trouve, all);
-        if (ligne == null) return null;
-        int m = dp(prefs.getInt("lu_marge", 6));
-        ligne.inset(-m, -m);
-        return ligne;
-    }
-
     /**
      * La barre du haut. Sa hauteur est fixe et réglable : la déduire du contenu faisait
      * mordre le cache sur les premiers articles de la liste.
@@ -242,30 +217,6 @@ public class FeederService extends AccessibilityService {
         if (best.left < 0) best.left = 0;
         if (best.top < 0) best.top = 0;
         return best;
-    }
-
-    /**
-     * La ligne qui porte ce texte : la plus petite boîte affichée qui le contient et qui est
-     * nettement plus large que lui. Remonter les parents donnait parfois tout le menu.
-     */
-    private Rect ligneDe(Node n, List<Node> all) {
-        Rect best = null;
-        for (Node a : all) {
-            if (a == n) continue;
-            if (!a.r.contains(n.r)) continue;
-            if (a.r.width() < n.r.width() * 3 / 2) continue;
-            if (a.r.height() > n.r.height() * 3) continue;
-            if (a.r.height() > dp(90)) continue;
-            if (best == null || a.r.width() * a.r.height() < best.width() * best.height()) {
-                best = new Rect(a.r);
-            }
-        }
-        if (best != null) return best;
-        // rien trouvé : on élargit la boîte du texte vers la gauche, où est la case à cocher
-        Rect r = new Rect(n.r);
-        r.left = Math.max(0, r.left - dp(56));
-        r.right = Math.min(screenW, r.right + dp(16));
-        return r;
     }
 
     /** La zone des phrases de l'écran vide, ou rien si elles ne sont pas là. */
@@ -401,13 +352,6 @@ public class FeederService extends AccessibilityService {
     }
 
     // ---------- outils ----------
-
-    /** Le texte est exactement l'un de ceux-là : « lu » oui, « non lu » non. */
-    private boolean estUn(String label, String[] list) {
-        if (label.isEmpty()) return false;
-        for (String s : list) if (label.equals(s)) return true;
-        return false;
-    }
 
     private boolean contientUn(String label, String[] list) {
         for (String s : list) if (label.contains(s)) return true;
