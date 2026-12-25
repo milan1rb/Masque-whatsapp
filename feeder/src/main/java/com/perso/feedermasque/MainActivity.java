@@ -84,12 +84,12 @@ public class MainActivity extends Activity {
 
         title("Barre du haut");
         help("Toute la barre du haut est recouverte : le ☰, le titre, la loupe, le tri et le ⋮. "
-                + "Les appuis passent quand même au travers, pour que la loupe et le tri "
-                + "restent utilisables à l'aveugle. Décoche « toute la barre » pour ne cacher "
-                + "que le bouton ☰.");
+                + "Le cache avale les appuis, donc rien dessous ne réagit. Décoche la case "
+                + "ci-dessous si tu veux garder la loupe et le tri utilisables à l'aveugle, "
+                + "ou décoche « toute la barre » pour ne cacher que le ☰.");
         check("burger_on", "Cacher la barre du haut", true);
         check("barre_tout", "Toute la barre, et pas seulement le ☰", true);
-        check("barre_bloque", "Empêcher aussi les appuis dessus", false);
+        check("barre_bloque", "Le cache avale les appuis", true);
         number("barre_h", 76, 20, 220, "Hauteur du cache, depuis le haut de l'écran (dp)");
         number("barre_haut", 0, 0, 120, "Laisser visible en haut, sous l'heure (dp)");
         help("La hauteur est fixe et c'est voulu : la mesurer sur le contenu faisait parfois "

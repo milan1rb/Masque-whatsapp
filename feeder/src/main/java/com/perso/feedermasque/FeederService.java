@@ -137,9 +137,8 @@ public class FeederService extends AccessibilityService {
             Rect barre = zoneBarre(prefs, all);
             if (barre != null) voulus.put("barre", new Cache(barre,
                     couleur(prefs, "burger_col", "#000000"),
-                    // toute la barre cachée : les appuis passent, sinon la loupe,
-                    // le tri et le ⋮ deviendraient inatteignables
-                    prefs.getBoolean("barre_bloque", !prefs.getBoolean("barre_tout", true))));
+                    // un cache n'est pas une zone cliquable : il avale les appuis
+                    prefs.getBoolean("barre_bloque", true)));
         }
         Rect lu = zoneLu(prefs, all);
         if (lu != null) voulus.put("lu", new Cache(lu,
