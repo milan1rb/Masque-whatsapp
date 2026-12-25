@@ -3,6 +3,8 @@ package com.perso.feedermasque;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.graphics.Bitmap;
@@ -25,14 +27,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private TextView status;
     private TextView journal;
+    private TextView chosen;
     private LinearLayout root;
+    private LinearLayout appList;
+    private boolean allApps = false;
     private EditText etiquette;
 
     @Override
@@ -100,9 +110,17 @@ public class MainActivity extends Activity {
         number("etq_essais", 10, 2, 30, "Nombre de tentatives avant d'abandonner");
         number("etq_pause", 450, 150, 2000, "Attente entre deux tentatives (millisecondes)");
 
-        title("Application");
-        text("pkg", FeederService.DEFAULT_PKG, "Nom du paquet de Feeder");
-        help("À ne changer que si ton Feeder vient d'ailleurs que de F-Droid ou du Play Store.");
+        title("Application surveillée");
+        help("Choisis ton Feeder dans la liste. Si le nom du paquet n'est pas le bon, "
+                + "le service ne voit rien et ne fait rien.");
+        chosen = new TextView(this);
+        chosen.setTextSize(13);
+        chosen.setPadding(0, 0, 0, dp(6));
+        root.addView(chosen);
+        appList = new LinearLayout(this);
+        appList.setOrientation(LinearLayout.VERTICAL);
+        root.addView(appList);
+        button("Afficher toutes les applications", () -> { allApps = true; fillApps(); });
 
         title("Diagnostic");
         journal = new TextView(this);
@@ -110,13 +128,55 @@ public class MainActivity extends Activity {
         journal.setTypeface(Typeface.MONOSPACE);
         root.addView(journal);
         button("Rafraîchir le journal", this::refresh);
-        help("Si une étiquette ne s'ouvre pas, ouvre le menu de Feeder à la main, reviens "
-                + "ici et regarde le journal : il dit ce que le service a vu.");
+        help("Le journal dit quelle application le service voit passer devant. Ouvre Feeder, "
+                + "reviens ici, rafraîchis : si tu n'y lis jamais « Feeder devant », c'est que "
+                + "l'application surveillée n'est pas la bonne.");
+    }
+
+    /** La liste des applications installées, pour désigner le bon Feeder. */
+    private void fillApps() {
+        if (appList == null) return;
+        appList.removeAllViews();
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> all = pm.queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+        Map<String, String> apps = new LinkedHashMap<>();
+        Map<String, String> rest = new LinkedHashMap<>();
+        for (ResolveInfo r : all) {
+            String pkg = r.activityInfo.packageName;
+            String nom = String.valueOf(r.loadLabel(pm));
+            boolean proche = pkg.toLowerCase(Locale.ROOT).contains("feed")
+                    || nom.toLowerCase(Locale.ROOT).contains("feed");
+            if (proche) apps.put(pkg, nom); else rest.put(pkg, nom);
+        }
+        if (allApps) {
+            List<String> noms = new ArrayList<>(rest.keySet());
+            Collections.sort(noms, (a, b) ->
+                    String.valueOf(rest.get(a)).compareToIgnoreCase(String.valueOf(rest.get(b))));
+            for (String pkg : noms) apps.put(pkg, rest.get(pkg));
+        }
+
+        String current = prefs.getString("pkg", FeederService.DEFAULT_PKG);
+        chosen.setText("Surveillé : " + current);
+        for (Map.Entry<String, String> e : apps.entrySet()) {
+            final String pkg = e.getKey();
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            b.setTextSize(12);
+            b.setText((pkg.equals(current) ? "✅  " : "") + e.getValue() + "\n" + pkg);
+            b.setOnClickListener(v -> {
+                prefs.edit().putString("pkg", pkg).apply();
+                toast("Surveillé : " + pkg);
+                fillApps();
+            });
+            appList.addView(b);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        fillApps();
         refresh();
     }
 

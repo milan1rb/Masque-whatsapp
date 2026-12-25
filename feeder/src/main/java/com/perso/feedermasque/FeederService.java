@@ -69,6 +69,7 @@ public class FeederService extends AccessibilityService {
     private long cibleAt = 0;           // quand elle a été demandée
     private int essais = 0;
     private long dernierGeste = 0;
+    private String vuDevant = "";          // dernière application vue, pour le journal
 
     @Override
     protected void onServiceConnected() {
@@ -96,6 +97,14 @@ public class FeederService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String pkg = prefs.getString("pkg", DEFAULT_PKG);
+
+        // Dire ce qu'on voit, même quand ce n'est pas la bonne application : sans ça,
+        // un nom de paquet erroné rend le service totalement muet.
+        String devant = String.valueOf(e.getPackageName());
+        if (!devant.equals(vuDevant) && !devant.equals("null")) {
+            vuDevant = devant;
+            log((devant.equals(pkg) ? "Feeder devant : " : "Autre application devant : ") + devant);
+        }
 
         if (!pkg.equals(String.valueOf(e.getPackageName()))) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
