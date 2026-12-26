@@ -60,9 +60,12 @@ public class ShortcutActivity extends Activity {
 
     /** La voie directe : on demande la page, Feeder s'y rend tout seul. */
     private boolean lienDirect(String pkg, long id, String etiquette) {
+        // Feeder écrit toujours les deux paramètres dans ses propres liens, avec
+        // id = -10 quand c'est l'étiquette qui doit l'emporter. Sans l'id, certaines
+        // versions gardent la dernière liste ouverte et ignorent le tag.
         String url = id != ID_AUCUN
-                ? BASE + "?id=" + id
-                : BASE + "?tag=" + encode(etiquette);
+                ? BASE + "?id=" + id + "&tag="
+                : BASE + "?id=" + ID_TOUS + "&tag=" + encode(etiquette);
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         i.setPackage(pkg);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

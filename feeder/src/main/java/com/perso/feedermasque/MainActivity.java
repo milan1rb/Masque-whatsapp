@@ -136,6 +136,16 @@ public class MainActivity extends Activity {
         root.addView(appList);
         button("Afficher toutes les applications", () -> { allApps = true; fillApps(); });
 
+        title("Bord gauche");
+        help("Une lisière invisible le long du bord gauche avale le glissement vers la droite, "
+                + "celui qui fait surgir le menu de navigation. Elle est transparente, donc "
+                + "rien ne change à l'écran. Élargis-la si le geste passe encore.");
+        check("bord_on", "Bloquer le glissement depuis le bord gauche", true);
+        number("bord_l", 20, 4, 80, "Largeur de la lisière (dp)");
+        number("bord_haut", 0, 0, 400, "Laisser libre en haut (dp)");
+        number("bord_bas", 0, 0, 400, "Laisser libre en bas (dp)");
+        text("bord_col", "#00000000", "Couleur, transparente par défaut");
+
         title("Écran de passage");
         help("À l'ouverture d'un raccourci, un écran noir avec l'icône de Feeder couvre tout, "
                 + "le temps que les caches se mettent en place. Il se lève dès qu'ils ne "

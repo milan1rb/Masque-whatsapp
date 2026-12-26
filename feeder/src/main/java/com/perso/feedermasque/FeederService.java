@@ -142,6 +142,10 @@ public class FeederService extends AccessibilityService {
                     couleur(prefs, "vide_col", "#000000"),
                     prefs.getBoolean("vide_bloque", true)));
 
+            Rect bord = zoneBord(prefs);
+            if (bord != null) voulus.put("bord", new Cache(bord,
+                    couleur(prefs, "bord_col", "#00000000"), true));
+
             Rect barre = zoneBarre(prefs, all);
             if (barre != null) voulus.put("barre", new Cache(barre,
                     couleur(prefs, "burger_col", "#000000"),
@@ -181,7 +185,8 @@ public class FeederService extends AccessibilityService {
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     c.r.width(), c.r.height(), c.r.left, c.r.top,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    flags, PixelFormat.OPAQUE);
+                    flags, Color.alpha(c.col) == 255
+                            ? PixelFormat.OPAQUE : PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
             try {
                 View v = masks.get(e.getKey());
@@ -202,6 +207,19 @@ public class FeederService extends AccessibilityService {
     private int couleur(SharedPreferences prefs, String cle, String defaut) {
         try { return Color.parseColor(prefs.getString(cle, defaut).trim()); }
         catch (Exception e) { return 0xFF000000; }
+    }
+
+    /**
+     * Une lisière invisible le long du bord gauche : elle avale le glissement qui ouvrirait
+     * le menu de navigation. Transparente par défaut, donc rien ne se voit.
+     */
+    private Rect zoneBord(SharedPreferences prefs) {
+        if (!prefs.getBoolean("bord_on", true)) return null;
+        int l = dp(prefs.getInt("bord_l", 20));
+        int haut = dp(prefs.getInt("bord_haut", 0));
+        int bas = screenH - dp(prefs.getInt("bord_bas", 0));
+        if (l <= 0 || bas <= haut) return null;
+        return new Rect(0, haut, l, bas);
     }
 
     /**
