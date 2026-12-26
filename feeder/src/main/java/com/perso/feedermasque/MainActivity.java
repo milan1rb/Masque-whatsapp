@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private TextView chosen;
     private LinearLayout root;
     private LinearLayout appList;
+    private LinearLayout etqList;
     private boolean allApps = false;
     private EditText etiquette;
 
