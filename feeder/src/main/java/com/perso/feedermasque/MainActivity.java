@@ -135,6 +135,29 @@ public class MainActivity extends Activity {
         root.addView(appList);
         button("Afficher toutes les applications", () -> { allApps = true; fillApps(); });
 
+        title("Écran de passage");
+        help("À l'ouverture d'un raccourci, un écran noir avec l'icône de Feeder couvre tout, "
+                + "le temps que les caches se mettent en place. Il se lève dès qu'ils ne "
+                + "bougent plus, et de toute façon au bout du délai maximum.");
+        check("voile_on", "Afficher l'écran de passage", true);
+        number("voile_icone", 84, 0, 200, "Taille de l'icône (dp)");
+        number("voile_min", 350, 0, 2000, "Durée minimale (ms)");
+        number("voile_max", 1800, 400, 6000, "Durée maximale (ms)");
+        number("voile_fondu", 180, 0, 800, "Fondu de sortie (ms)");
+        text("voile_col", "#000000", "Couleur de l'écran");
+
+        title("Étiquettes vues dans Feeder");
+        help("Ouvre le menu latéral de Feeder une fois : le service y relève le nom exact de "
+                + "tes étiquettes. Touche l'une d'elles pour la recopier dans le champ "
+                + "ci-dessus — c'est plus sûr que de la retaper, les accents comptent.");
+        etqList = new LinearLayout(this);
+        etqList.setOrientation(LinearLayout.VERTICAL);
+        root.addView(etqList);
+        button("Oublier les étiquettes relevées", () -> {
+            prefs.edit().remove("etiquettes").apply();
+            fillEtiquettes();
+        });
+
         title("Diagnostic");
         journal = new TextView(this);
         journal.setTextSize(13);
@@ -144,6 +167,33 @@ public class MainActivity extends Activity {
         help("Le journal dit quelle application le service voit passer devant. Ouvre Feeder, "
                 + "reviens ici, rafraîchis : si tu n'y lis jamais « Feeder devant », c'est que "
                 + "l'application surveillée n'est pas la bonne.");
+    }
+
+    /** Les étiquettes relevées dans le menu de Feeder, prêtes à recopier. */
+    private void fillEtiquettes() {
+        if (etqList == null) return;
+        etqList.removeAllViews();
+        String brut = prefs.getString("etiquettes", "");
+        if (brut.trim().isEmpty()) {
+            TextView t = new TextView(this);
+            t.setText("Aucune pour l'instant — ouvre le menu de Feeder.");
+            t.setAlpha(0.7f);
+            etqList.addView(t);
+            return;
+        }
+        for (String e : brut.split("\n")) {
+            final String nom = e.trim();
+            if (nom.isEmpty()) continue;
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            b.setTextSize(13);
+            b.setText(nom);
+            b.setOnClickListener(v -> {
+                etiquette.setText(nom);
+                toast("« " + nom + " » recopié");
+            });
+            etqList.addView(b);
+        }
     }
 
     /** La liste des applications installées, pour désigner le bon Feeder. */
@@ -190,6 +240,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         fillApps();
+        fillEtiquettes();
         refresh();
     }
 

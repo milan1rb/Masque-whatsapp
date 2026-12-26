@@ -35,6 +35,7 @@ public class FeederService extends AccessibilityService {
     static final String PREFS = "feeder";
     static final String DEFAULT_PKG = "com.nononsenseapps.feeder";
     static volatile boolean running = false;
+    static volatile FeederService live = null;
     private static final java.util.ArrayDeque<String> JOURNAL = new java.util.ArrayDeque<>();
 
     /** Les phrases de l'écran vide, en français et en anglais. */
@@ -68,10 +69,17 @@ public class FeederService extends AccessibilityService {
     private long dernierGeste = 0;
     private String vuDevant = "";          // dernière application vue, pour le journal
 
+    // --- voile de lancement ---
+    private View voile = null;
+    private long voileAt = 0;
+    private String etatStable = null;
+    private int passesStables = 0;
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         running = true;
+        live = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         DisplayMetrics dm = new DisplayMetrics();
         wm.getDefaultDisplay().getRealMetrics(dm);
@@ -86,6 +94,8 @@ public class FeederService extends AccessibilityService {
     @Override
     public boolean onUnbind(android.content.Intent i) {
         running = false;
+        live = null;
+        retirerVoile(0);
         clearMasks();
         return super.onUnbind(i);
     }
@@ -123,6 +133,7 @@ public class FeederService extends AccessibilityService {
     /** Rassemble tout ce qu'il y a à cacher, chaque cache gardant sa propre fenêtre. */
     private void poserCaches(SharedPreferences prefs, List<Node> all) {
         boolean tiroir = tiroirOuvert(all);
+        if (tiroir) noterEtiquettes(prefs, all);
         java.util.LinkedHashMap<String, Cache> voulus = new java.util.LinkedHashMap<>();
 
         if (!tiroir) {
@@ -139,6 +150,7 @@ public class FeederService extends AccessibilityService {
         }
         appliquer(voulus);
         String etat = voulus.keySet().toString();
+        peutLeverVoile(etat);
         if (!etat.equals(dernierEtat)) {
             dernierEtat = etat;
             log("Caches : " + (voulus.isEmpty() ? "aucun" : etat));
@@ -253,6 +265,84 @@ public class FeederService extends AccessibilityService {
 
     // ---------- 2. l'ouverture d'une étiquette ----------
 
+    /** Le raccourci demande le voile : il doit être là avant que Feeder ne s'affiche. */
+    static void voileMaintenant(android.content.Context ctx) {
+        FeederService f = live;
+        if (f == null) return;
+        if (!ctx.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("voile_on", true)) return;
+        f.handler.post(f::poserVoile);
+    }
+
+    /** Un écran noir avec l'icône de Feeder, le temps que les caches se mettent en place. */
+    private void poserVoile() {
+        voileAt = SystemClock.uptimeMillis();
+        etatStable = null;
+        passesStables = 0;
+        if (voile != null) { voile.setAlpha(1f); return; }
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        try {
+            android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+            f.setBackgroundColor(couleur(prefs, "voile_col", "#000000"));
+            try {
+                String pkg = prefs.getString("pkg", DEFAULT_PKG);
+                android.graphics.drawable.Drawable ic =
+                        getPackageManager().getApplicationIcon(pkg);
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                iv.setImageDrawable(ic);
+                int t = dp(prefs.getInt("voile_icone", 84));
+                android.widget.FrameLayout.LayoutParams lp =
+                        new android.widget.FrameLayout.LayoutParams(t, t);
+                lp.gravity = Gravity.CENTER;
+                f.addView(iv, lp);
+            } catch (Exception ignored) { }
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT, 0, 0,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.OPAQUE);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            f.setOnTouchListener((v, e) -> true);
+            wm.addView(f, lp);
+            voile = f;
+            log("Voile posé");
+            // filet de sécurité : il ne doit jamais rester collé
+            handler.postDelayed(() -> {
+                if (voile != null) { log("Voile levé au temps maximum"); retirerVoile(150); }
+            }, prefs.getInt("voile_max", 1800));
+        } catch (Exception e) {
+            voile = null;
+        }
+    }
+
+    /** Le voile se lève quand les caches sont posés et ne bougent plus. */
+    private void peutLeverVoile(String etat) {
+        if (voile == null) return;
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (SystemClock.uptimeMillis() - voileAt < prefs.getInt("voile_min", 350)) return;
+        if (etat.equals(etatStable)) passesStables++;
+        else { etatStable = etat; passesStables = 1; }
+        if (passesStables >= 2) {
+            log("Voile levé, caches en place");
+            retirerVoile(prefs.getInt("voile_fondu", 180));
+        }
+    }
+
+    private void retirerVoile(int fondu) {
+        final View v = voile;
+        if (v == null) return;
+        voile = null;
+        if (fondu <= 0) {
+            try { wm.removeView(v); } catch (Exception ignored) { }
+            return;
+        }
+        v.animate().alpha(0f).setDuration(fondu).withEndAction(() -> {
+            try { wm.removeView(v); } catch (Exception ignored) { }
+        }).start();
+    }
+
     /** Appelé par le raccourci du bureau. */
     static void demander(android.content.Context ctx, String etiquette) {
         ctx.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -303,6 +393,32 @@ public class FeederService extends AccessibilityService {
         if (++essais > prefs.getInt("etq_essais", 10)) {
             fini(prefs, "Abandon : « " + voulue + " » absente du menu");
         }
+    }
+
+    /**
+     * Pendant que le menu est ouvert, on relève les noms des étiquettes tels que Feeder
+     * les écrit. Plus besoin de les retaper, donc plus de faute d'accent ou de casse.
+     */
+    private void noterEtiquettes(SharedPreferences prefs, List<Node> all) {
+        java.util.LinkedHashSet<String> vues = new java.util.LinkedHashSet<>();
+        for (String s : prefs.getString("etiquettes", "").split("\n")) {
+            if (!s.trim().isEmpty()) vues.add(s.trim());
+        }
+        int avant = vues.size();
+        for (Node n : all) {
+            if (n.brut == null || n.brut.isEmpty() || n.brut.length() > 40) continue;
+            if (contientUn(n.label, TIROIR_OUVERT)) continue;
+            if (contientUn(n.label, TIROIR)) continue;
+            if (n.r.left > screenW * 0.45f) continue;        // le menu occupe la gauche
+            if (n.r.width() < dp(60)) continue;
+            if (n.brut.matches("\\d+")) continue;             // les compteurs ne sont pas des noms
+            vues.add(n.brut);
+        }
+        if (vues.size() == avant) return;
+        StringBuilder b = new StringBuilder();
+        for (String v : vues) b.append(v).append('\n');
+        prefs.edit().putString("etiquettes", b.toString().trim()).apply();
+        log("Étiquettes relevées : " + vues.size());
     }
 
     private boolean tiroirOuvert(List<Node> all) {
@@ -384,15 +500,15 @@ public class FeederService extends AccessibilityService {
         return (int) (v * getResources().getDisplayMetrics().density);
     }
 
-    private String label(AccessibilityNodeInfo n) {
-        String t = n.getText() != null ? n.getText().toString()
-                : (n.getContentDescription() == null ? "" : n.getContentDescription().toString());
-        return t.toLowerCase(Locale.ROOT).trim();
+    private String brut(AccessibilityNodeInfo n) {
+        CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+        return t == null ? "" : t.toString().trim();
     }
 
     private static class Node {
         AccessibilityNodeInfo node;
-        String label;
+        String label;     // en minuscules, pour comparer
+        String brut;      // tel qu'affiché, pour le réutiliser dans un lien
         Rect r;
     }
 
@@ -422,7 +538,8 @@ public class FeederService extends AccessibilityService {
             if (!r.isEmpty()) {
                 Node item = new Node();
                 item.node = n;
-                item.label = label(n);
+                item.brut = brut(n);
+                item.label = item.brut.toLowerCase(Locale.ROOT).trim();
                 item.r = r;
                 out.add(item);
             }
