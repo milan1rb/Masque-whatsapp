@@ -4502,7 +4502,7 @@ public class MaskService extends AccessibilityService {
             } else if (coverEndAt > 0) {
                 int fade = prefs.getInt("cover_fade", 150);
                 long el = now - coverEndAt;
-                if (fade <= 0 || el >= fade) { coverEndAt = 0; return; }
+                if (fade <= 0 || el >= fade) { coverEndAt = 0; coverSlot = 0; return; }
                 a = (int) (255 - 255L * el / fade);
             } else {
                 return;
@@ -4510,18 +4510,17 @@ public class MaskService extends AccessibilityService {
             c.drawColor(a << 24);
             Rect g = new Rect(W / 2 - dp(40), H / 2 - dp(40), W / 2 + dp(40), H / 2 + dp(40));
             iconColor = (a << 24) | 0x00E4E6EB;
-            if (coverSlot > 0) {
-                fillIcon(c, g, barIcon(coverSlot), prefs.getInt("cover_icon", 44));
-                return;
-            }
-            fillIcon(c, g, coverIcon == 1 ? phos_wa() : coverIcon == 2 ? phos_ig()
+            // Surtout pas de sortie anticipée ici : la dernière ligne de cette méthode
+            // est ce qui relance le dessin, donc sans elle le fondu se fige à mi-chemin.
+            Path ic = coverSlot > 0 ? barIcon(coverSlot)
+                    : coverIcon == 1 ? phos_wa() : coverIcon == 2 ? phos_ig()
                     : coverIcon == 3 ? phos_sms() : coverIcon == 4 ? phos_gmail()
                     : coverIcon == 6 ? phos_tg() : coverIcon == 7 ? phos_sg()
                     : coverIcon == 8 ? phos_agenda()
                     : coverIcon == 9 ? phos_fb() : coverIcon == 10 ? phos_forum()
                     : coverIcon == 11 ? phos_messenger()
-                    : phos_phone2(),
-                    prefs.getInt("cover_icon", 44));
+                    : phos_phone2();
+            fillIcon(c, g, ic, prefs.getInt("cover_icon", 44));
             iconColor = 0xFFFFFFFF;
             if (a < 255 || coverEndAt > 0) postInvalidateOnAnimation();
         }
