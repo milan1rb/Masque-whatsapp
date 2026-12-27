@@ -130,8 +130,41 @@ public class FeederService extends AccessibilityService {
         poserCaches(prefs, all);
     }
 
+    /** Demandé par les réglages : ouvrir le menu, relever les noms, refermer. */
+    static void releverEtiquettes(android.content.Context ctx) {
+        ctx.getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putLong("releve_at", System.currentTimeMillis()).apply();
+        log("Relevé des étiquettes demandé");
+    }
+
+    /**
+     * Pendant un relevé, les caches s'effacent pour ne pas gêner, le menu s'ouvre seul,
+     * les noms sont notés, puis le menu se referme.
+     * Renvoie vrai tant que le relevé occupe l'écran.
+     */
+    private boolean releve(SharedPreferences prefs, List<Node> all) {
+        long at = prefs.getLong("releve_at", 0);
+        if (at == 0) return false;
+        if (System.currentTimeMillis() - at > 15000) {
+            prefs.edit().remove("releve_at").apply();
+            log("Relevé abandonné");
+            return false;
+        }
+        clearMasks();
+        long now = SystemClock.uptimeMillis();
+        if (now - dernierGeste < 500) return true;
+        dernierGeste = now;
+        if (!tiroirOuvert(all)) { ouvrirTiroir(all); return true; }
+        noterEtiquettes(prefs, all);
+        prefs.edit().remove("releve_at").apply();
+        performGlobalAction(GLOBAL_ACTION_BACK);
+        log("Relevé terminé");
+        return true;
+    }
+
     /** Rassemble tout ce qu'il y a à cacher, chaque cache gardant sa propre fenêtre. */
     private void poserCaches(SharedPreferences prefs, List<Node> all) {
+        if (releve(prefs, all)) return;
         boolean tiroir = tiroirOuvert(all);
         if (tiroir) noterEtiquettes(prefs, all);
         java.util.LinkedHashMap<String, Cache> voulus = new java.util.LinkedHashMap<>();

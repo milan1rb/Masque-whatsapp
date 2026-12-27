@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
             if (e.isEmpty()) { toast("Écris d'abord un nom d'étiquette"); return; }
             prefs.edit().putString("derniere", e).apply();
             Intent i = new Intent(this, ShortcutActivity.class);
-            i.putExtra(ShortcutActivity.EXTRA, e);
+            i.putExtra(ShortcutActivity.EXTRA, nomExact(e));
             startActivity(i);
         });
         check("lien_direct", "Passer par le lien direct de Feeder", true);
@@ -164,6 +164,16 @@ public class MainActivity extends Activity {
         etqList = new LinearLayout(this);
         etqList.setOrientation(LinearLayout.VERTICAL);
         root.addView(etqList);
+        button("Relever les étiquettes dans Feeder", () -> {
+            if (!FeederService.running) { toast("Active d'abord le service dans l'accessibilité"); return; }
+            FeederService.releverEtiquettes(this);
+            String pkg = prefs.getString("pkg", FeederService.DEFAULT_PKG);
+            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i == null) { toast("Feeder est introuvable"); return; }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            toast("Feeder s'ouvre, le menu se déroule tout seul. Reviens ici ensuite.");
+        });
         button("Oublier les étiquettes relevées", () -> {
             prefs.edit().remove("etiquettes").apply();
             fillEtiquettes();
@@ -175,6 +185,17 @@ public class MainActivity extends Activity {
         journal.setTypeface(Typeface.MONOSPACE);
         root.addView(journal);
         button("Rafraîchir le journal", this::refresh);
+        button("Comparer le nom tapé aux noms relevés", () -> {
+            String tape = etiquette.getText().toString().trim();
+            StringBuilder b = new StringBuilder("Tapé : ").append(points(tape)).append('\n');
+            for (String v : prefs.getString("etiquettes", "").split("\n")) {
+                if (v.trim().isEmpty()) continue;
+                b.append("Relevé : ").append(points(v.trim())).append('\n');
+            }
+            journal.setText(b.toString().trim());
+        });
+        help("Affiche le détail des caractères. Deux noms qui s'affichent pareil mais dont "
+                + "les codes diffèrent ne désignent pas la même étiquette pour Feeder.");
         help("Le journal dit quelle application le service voit passer devant. Ouvre Feeder, "
                 + "reviens ici, rafraîchis : si tu n'y lis jamais « Feeder devant », c'est que "
                 + "l'application surveillée n'est pas la bonne.");
@@ -262,8 +283,25 @@ public class MainActivity extends Activity {
         if (journal != null) journal.setText(FeederService.journal());
     }
 
+    /**
+     * Deux noms peuvent se ressembler à l'œil et différer pour la base de données :
+     * « é » s'écrit d'un seul caractère ou d'un « e » suivi d'un accent. On remplace donc
+     * ce qui a été tapé par le nom exact relevé dans Feeder, dès qu'il y correspond.
+     */
+    private String nomExact(String tape) {
+        String a = java.text.Normalizer.normalize(tape, java.text.Normalizer.Form.NFC).trim();
+        for (String brut : prefs.getString("etiquettes", "").split("\n")) {
+            String v = brut.trim();
+            if (v.isEmpty()) continue;
+            String b = java.text.Normalizer.normalize(v, java.text.Normalizer.Form.NFC).trim();
+            if (a.equalsIgnoreCase(b)) return v;
+        }
+        return tape;
+    }
+
     private void creerRaccourci(String e, long id) {
         if (e.isEmpty()) { toast("Écris d'abord un nom d'étiquette"); return; }
+        if (id == ShortcutActivity.ID_AUCUN) e = nomExact(e);
         if (id == ShortcutActivity.ID_AUCUN) prefs.edit().putString("derniere", e).apply();
 
         ShortcutManager sm = getSystemService(ShortcutManager.class);
@@ -383,6 +421,16 @@ public class MainActivity extends Activity {
             }
         });
         root.addView(e);
+    }
+
+    /** Le nom, caractère par caractère, pour voir l'invisible. */
+    private String points(String s) {
+        StringBuilder b = new StringBuilder(s).append("  (");
+        for (int i = 0; i < s.length(); i++) {
+            if (i > 0) b.append(' ');
+            b.append(String.format(Locale.FRANCE, "%04X", (int) s.charAt(i)));
+        }
+        return b.append(')').toString();
     }
 
     private void toast(String s) {
