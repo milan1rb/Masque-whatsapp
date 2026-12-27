@@ -76,6 +76,7 @@ public class FeederService extends AccessibilityService {
 
     // --- voile de lancement ---
     private View voile = null;
+    private String voileNom = "";          // la liste visée, pour afficher son icône
     private long voileAt = 0;
     private String etatStable = null;
     private int passesStables = 0;
@@ -373,6 +374,7 @@ public class FeederService extends AccessibilityService {
         String voulue = actifs.get(i);
         if (voulue.equalsIgnoreCase(listeCourante)) return;
         log("Barre : case " + (i + 1) + " touchée, « " + voulue + " »");
+        voileNom = voulue;
         if (prefs.getBoolean("voile_on", true)) poserVoile();
         else log("Voile désactivé dans les réglages");
         demander(this, voulue);
@@ -473,12 +475,8 @@ public class FeederService extends AccessibilityService {
             android.widget.FrameLayout f = new android.widget.FrameLayout(this);
             f.setBackgroundColor(couleur(prefs, "voile_col", "#000000"));
             try {
-                String pkg = prefs.getString("pkg", DEFAULT_PKG);
-                android.graphics.drawable.Drawable ic =
-                        getPackageManager().getApplicationIcon(pkg);
-                android.widget.ImageView iv = new android.widget.ImageView(this);
-                iv.setImageDrawable(ic);
                 int t = dp(prefs.getInt("voile_icone", 84));
+                View iv = vueIcone(prefs, t);
                 android.widget.FrameLayout.LayoutParams lp =
                         new android.widget.FrameLayout.LayoutParams(t, t);
                 lp.gravity = Gravity.CENTER;
@@ -523,10 +521,59 @@ public class FeederService extends AccessibilityService {
         }
     }
 
+    /**
+     * L'image du voile : l'icône de la case visée si on en connaît une, sinon celle
+     * de l'application.
+     */
+    private View vueIcone(SharedPreferences prefs, int taille) {
+        int rang = -1;
+        if (!voileNom.isEmpty()) {
+            for (int i = 0; i < 5; i++) {
+                if (prefs.getString("case" + (i + 1), "").trim()
+                        .equalsIgnoreCase(voileNom)) { rang = i; break; }
+            }
+        }
+        if (rang < 0) {
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            try {
+                iv.setImageDrawable(getPackageManager()
+                        .getApplicationIcon(prefs.getString("pkg", DEFAULT_PKG)));
+            } catch (Exception ignored) { }
+            return iv;
+        }
+        final String emoji = prefs.getString("emoji" + (rang + 1), "").trim();
+        final int index = prefs.getInt("icone" + (rang + 1), rang);
+        final int col = couleur(prefs, "voile_icone_col", "#FFFFFF");
+        return new View(this) {
+            @Override
+            protected void onDraw(Canvas c) {
+                if (!emoji.isEmpty()) {
+                    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    p.setColor(col);
+                    p.setTextAlign(Paint.Align.CENTER);
+                    p.setTextSize(getHeight() * 0.8f);
+                    Paint.FontMetrics fm = p.getFontMetrics();
+                    c.drawText(emoji, getWidth() / 2f,
+                            getHeight() / 2f - (fm.ascent + fm.descent) / 2f, p);
+                    return;
+                }
+                float s = Math.min(getWidth(), getHeight()) / 256f;
+                Matrix m = new Matrix();
+                m.setScale(s, s);
+                Path pa = Icones.get(index);
+                pa.transform(m);
+                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                paint.setColor(col);
+                c.drawPath(pa, paint);
+            }
+        };
+    }
+
     private void retirerVoile(int fondu) {
         final View v = voile;
         if (v == null) return;
         voile = null;
+        voileNom = "";
         log("Voile retiré");
         if (fondu <= 0) {
             try { wm.removeView(v); } catch (Exception ignored) { }
@@ -630,6 +677,7 @@ public class FeederService extends AccessibilityService {
                 SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
                 if (!premier && voile == null && prefs.getBoolean("voile_tab", true)
                         && prefs.getBoolean("voile_on", true)) {
+                    voileNom = listeCourante;
                     poserVoile();
                 }
             }
