@@ -283,7 +283,7 @@ public class FeederService extends AccessibilityService {
      */
     private Rect zoneBord(SharedPreferences prefs) {
         if (!prefs.getBoolean("bord_on", true)) return null;
-        int l = dp(prefs.getInt("bord_l", 20));
+        int l = dp(prefs.getInt("bord_l", 36));
         int haut = dp(prefs.getInt("bord_haut", 0));
         int bas = screenH - dp(prefs.getInt("bord_bas", 0));
         if (l <= 0 || bas <= haut) return null;
@@ -497,9 +497,7 @@ public class FeederService extends AccessibilityService {
             log("Voile posé");
             log("Voile posé");
             // filet de sécurité : il ne doit jamais rester collé
-            handler.postDelayed(() -> {
-                if (voile != null) { log("Voile levé au temps maximum"); retirerVoile(150); }
-            }, prefs.getInt("voile_max", 1800));
+            minuterie(prefs.getInt("voile_max", 5000));
         } catch (Exception e) {
             voile = null;
         }
@@ -567,6 +565,19 @@ public class FeederService extends AccessibilityService {
                 c.drawPath(pa, paint);
             }
         };
+    }
+
+    /**
+     * Le filet de sécurité. Tant que la macro travaille, il se redonne du temps :
+     * sans cela le voile se levait en plein mouvement et laissait voir le menu.
+     */
+    private void minuterie(int delai) {
+        handler.postDelayed(() -> {
+            if (voile == null) return;
+            if (cible != null) { minuterie(800); return; }
+            log("Voile levé au temps maximum");
+            retirerVoile(150);
+        }, delai);
     }
 
     private void retirerVoile(int fondu) {

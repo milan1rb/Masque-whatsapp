@@ -217,7 +217,7 @@ public class MainActivity extends Activity {
         number("voile_icone", 84, 0, 200, "Taille de l'icône (dp)");
         text("voile_icone_col", "#FFFFFF", "Couleur de l'icône de la case");
         number("voile_min", 350, 0, 2000, "Durée minimale (ms)");
-        number("voile_max", 3000, 400, 8000, "Durée maximale (ms)");
+        number("voile_max", 5000, 400, 12000, "Durée maximale (ms)");
         number("voile_fondu", 180, 0, 800, "Fondu de sortie (ms)");
         text("voile_col", "#000000", "Couleur");
 
@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
         check("vide_bloque", "Le texte caché avale les appuis", true);
         number("vide_marge", 14, 0, 60, "Marge autour du texte (dp)");
         text("vide_col", "#000000", "Couleur du texte caché");
-        number("bord_l", 20, 4, 80, "Largeur de la lisière gauche (dp)");
+        number("bord_l", 36, 4, 140, "Largeur de la lisière gauche (dp)");
         number("bord_haut", 0, 0, 400, "Lisière : libre en haut (dp)");
         number("bord_bas", 0, 0, 400, "Lisière : libre en bas (dp)");
 
