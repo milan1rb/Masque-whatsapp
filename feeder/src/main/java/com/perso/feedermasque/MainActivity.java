@@ -83,17 +83,17 @@ public class MainActivity extends Activity {
             final int n = i;
             text("case" + i, "", "Case " + i + " · nom de la liste");
             text("emoji" + i, "", "Case " + i + " · ton icône : un emoji, une lettre…");
-            Button b = new Button(this);
-            b.setAllCaps(false);
-            Runnable maj = () -> b.setText("Case " + n + " · icône dessinée : "
+            Button bouton = new Button(this);
+            bouton.setAllCaps(false);
+            Runnable maj = () -> bouton.setText("Case " + n + " · icône dessinée : "
                     + ICONES[prefs.getInt("icone" + n, n - 1)]);
             maj.run();
-            b.setOnClickListener(v -> {
+            bouton.setOnClickListener(v -> {
                 prefs.edit().putInt("icone" + n,
                         (prefs.getInt("icone" + n, n - 1) + 1) % ICONES.length).apply();
                 maj.run();
             });
-            cur.addView(b);
+            cur.addView(bouton);
         }
         help("Si tu écris un emoji, c'est lui qui s'affiche. Sinon, l'icône dessinée "
                 + "du bouton juste en dessous est utilisée.");
