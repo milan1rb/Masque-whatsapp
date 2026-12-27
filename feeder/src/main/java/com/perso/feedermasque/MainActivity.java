@@ -215,6 +215,7 @@ public class MainActivity extends Activity {
         title("Écran de passage");
         check("voile_on", "Écran noir pendant l'ouverture", true);
         number("voile_icone", 84, 0, 200, "Taille de l'icône (dp)");
+        text("voile_icone_col", "#FFFFFF", "Couleur de l'icône de la case");
         number("voile_min", 350, 0, 2000, "Durée minimale (ms)");
         number("voile_max", 3000, 400, 8000, "Durée maximale (ms)");
         number("voile_fondu", 180, 0, 800, "Fondu de sortie (ms)");
