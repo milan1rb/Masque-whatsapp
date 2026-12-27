@@ -71,6 +71,17 @@ public class MainActivity extends Activity {
         number("barre_h", 76, 20, 220, "Hauteur de la barre du haut (dp)");
 
         // ---------- raccourcis ----------
+        title("Barre du bas");
+        help("Une barre dessinée en bas de Feeder, avec une case par liste. Écris le nom "
+                + "exact de l'étiquette dans chaque case — laisse vide pour ne pas l'utiliser. "
+                + "Le bas de la barre reste traversant, tu gardes tes traits de navigation.");
+        check("barre_on", "Afficher la barre du bas", true);
+        for (int i = 1; i <= 5; i++) {
+            text("case" + i, "", "Case " + i + " · nom de la liste");
+            number("icone" + i, i - 1, 0, 7, "Case " + i + " · icône : 0 liste, 1 étoile, "
+                    + "2 film, 3 journal, 4 marque-page, 5 globe, 6 dossier, 7 bulle");
+        }
+
         title("Raccourcis vers une liste");
         help("Un appui sur le raccourci ouvre Feeder directement sur la liste voulue, "
                 + "derrière un écran noir qui masque la manœuvre.");
@@ -152,6 +163,15 @@ public class MainActivity extends Activity {
         appList.setOrientation(LinearLayout.VERTICAL);
         cur.addView(appList);
         button("Afficher toutes les applications", () -> { toutesApps = true; fillApps(); });
+
+        title("Apparence de la barre");
+        number("bbar_h", 56, 30, 110, "Hauteur (dp)");
+        number("bbar_icone", 25, 14, 44, "Taille des icônes (dp)");
+        number("nav_h", 0, 0, 80, "Hauteur laissée cliquable en bas (dp, 0 = automatique)");
+        text("bbar_col", "#15161A", "Couleur du fond");
+        text("bbar_sel", "#2F313D", "Couleur de la pastille");
+        text("bbar_actif", "#FFFFFF", "Icône de la liste ouverte");
+        text("bbar_inactif", "#9BA1AC", "Icônes des autres");
 
         title("Diagnostic");
         journal = new TextView(this);
