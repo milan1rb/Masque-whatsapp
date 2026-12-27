@@ -43,6 +43,7 @@ jobs:
           cp feeder/build/outputs/apk/debug/*.apk FeederMasque.apk
           cp couleur/build/outputs/apk/debug/*.apk CouleurMasque.apk
           cp meta/build/outputs/apk/debug/*.apk MetaMasque.apk
+          cp linga/build/outputs/apk/debug/*.apk LingaMasque.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apks
@@ -55,6 +56,7 @@ jobs:
             FeederMasque.apk
             CouleurMasque.apk
             MetaMasque.apk
+            LingaMasque.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -68,4 +70,5 @@ jobs:
             FeederMasque.apk
             CouleurMasque.apk
             MetaMasque.apk
+            LingaMasque.apk
           make_latest: true

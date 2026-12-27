@@ -16,3 +16,5 @@ include(":feeder")
 include(":couleur")
 
 include(":meta")
+
+include(":linga")
