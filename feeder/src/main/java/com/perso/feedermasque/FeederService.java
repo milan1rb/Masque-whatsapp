@@ -186,6 +186,15 @@ public class FeederService extends AccessibilityService {
                         couleur(prefs, "bbar_col", "#15161A"), false));
             }
         }
+        if (!tiroir && prefs.getBoolean("fab_on", true)) {
+            int hb = prefs.getBoolean("barre_on", true) ? dp(prefs.getInt("bbar_h", 56)) : 0;
+            int bas = screenH - navPx(prefs) - hb + dp(prefs.getInt("fab_chevauche", 2));
+            int haut = bas - dp(prefs.getInt("fab_h", 46));
+            int droite = screenW - dp(prefs.getInt("fab_droite", 0));
+            int gauche = droite - dp(prefs.getInt("fab_l", 110));
+            voulus.put("fab", new Cache(new Rect(Math.max(0, gauche), Math.max(0, haut),
+                    droite, bas), couleur(prefs, "fab_col", "#000000"), true));
+        }
         if (!tiroir) {
             Rect vide = zoneVide(prefs, all);
             if (vide != null) voulus.put("vide", new Cache(vide,
@@ -363,9 +372,10 @@ public class FeederService extends AccessibilityService {
         if (i >= actifs.size()) i = actifs.size() - 1;
         String voulue = actifs.get(i);
         if (voulue.equalsIgnoreCase(listeCourante)) return;
+        log("Barre : case " + (i + 1) + " touchée, « " + voulue + " »");
         if (prefs.getBoolean("voile_on", true)) poserVoile();
+        else log("Voile désactivé dans les réglages");
         demander(this, voulue);
-        log("Barre : « " + voulue + " » demandée");
     }
 
     /** La vue de la barre : un fond, des icônes, et une pastille sur la liste ouverte. */
@@ -487,6 +497,7 @@ public class FeederService extends AccessibilityService {
             wm.addView(f, lp);
             voile = f;
             log("Voile posé");
+            log("Voile posé");
             // filet de sécurité : il ne doit jamais rester collé
             handler.postDelayed(() -> {
                 if (voile != null) { log("Voile levé au temps maximum"); retirerVoile(150); }
@@ -507,6 +518,7 @@ public class FeederService extends AccessibilityService {
         else { etatStable = etat; passesStables = 1; }
         if (passesStables >= 2) {
             log("Voile levé, caches en place");
+            log("Voile levé, caches en place");
             retirerVoile(prefs.getInt("voile_fondu", 180));
         }
     }
@@ -515,6 +527,7 @@ public class FeederService extends AccessibilityService {
         final View v = voile;
         if (v == null) return;
         voile = null;
+        log("Voile retiré");
         if (fondu <= 0) {
             try { wm.removeView(v); } catch (Exception ignored) { }
             return;

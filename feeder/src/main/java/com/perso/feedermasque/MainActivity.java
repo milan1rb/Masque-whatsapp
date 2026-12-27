@@ -242,6 +242,16 @@ public class MainActivity extends Activity {
         cur.addView(appList);
         button("Afficher toutes les applications", () -> { toutesApps = true; fillApps(); });
 
+        title("Bouton rond de Feeder");
+        help("Le bouton bleu qui dépasse juste au-dessus de la barre est recouvert. "
+                + "Ajuste sa taille si un morceau reste visible.");
+        check("fab_on", "Le recouvrir", true);
+        number("fab_l", 110, 30, 260, "Largeur (dp)");
+        number("fab_h", 46, 20, 120, "Hauteur (dp)");
+        number("fab_droite", 0, 0, 120, "Distance au bord droit (dp)");
+        number("fab_chevauche", 2, 0, 40, "Recouvrement sur la barre (dp)");
+        text("fab_col", "#000000", "Couleur");
+
         title("Apparence de la barre");
         number("bbar_h", 56, 30, 110, "Hauteur (dp)");
         number("bbar_icone", 25, 14, 44, "Taille des icônes (dp)");
