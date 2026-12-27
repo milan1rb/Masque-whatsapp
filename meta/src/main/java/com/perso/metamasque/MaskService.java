@@ -375,29 +375,16 @@ public class MaskService extends AccessibilityService {
             return;
         }
         String pkg = String.valueOf(active.getPackageName());
-        ubarActive = isWa(pkg) ? 1 : (isInsta(pkg) ? 2 : (isSms(pkg) ? 3
-                : (isGmail(pkg) ? 4 : (isDialer(pkg) ? 5
-                : (isTelegram(pkg) ? 6 : (isSignal(pkg) ? 7 : 0))))));
-        pontApp = isGmail(pkg) ? 4 : (isAgenda(pkg) ? 8 : 0);
-        // l'Agenda n'est pas dans la barre, mais il a droit au même écran de passage
-        coverCur = ubarActive > 0 ? ubarActive
-                : pontApp == 8 ? 8
-                : pkg.equals(FB) ? 9
+        // Meta Masque ne connaît que Facebook, Forum et Messenger. La barre du bas de
+        // WaMasque et son pont vers l'Agenda n'ont rien à faire ici : sans ces trois lignes,
+        // ils se poseraient sur WhatsApp, Instagram, Messages, Gmail et les autres.
+        ubarActive = 0;
+        pontApp = 0;
+        ubarOn = false;
+        coverCur = pkg.equals(FB) ? 9
                 : isForum(pkg) ? 10
                 : pkg.equals(MESSENGER) ? 11
                 : 0;
-        if (ubarActive == 0) ubarOn = false;
-        else if (ubarActive == 5) ubarOn = prefs.getBoolean("ubar_on", true);
-        else if (ubarActive >= 3) {
-            // Messages, Gmail, Telegram et Signal : la barre disparaît dès qu'on écrit
-            ubarOn = prefs.getBoolean("ubar_on", true) && !editableAtBottom(active);
-        }
-        // la barre se place sur la page de l'application, mais seulement quand on en change :
-        // sinon elle reviendrait aussitôt après un balayage
-        if (ubarActive > 0 && ubarActive != lastBarApp) {
-            lastBarApp = ubarActive;
-            if (pageAnimAt == 0) barPage = ubarActive >= 6 ? 1 : 0;
-        }
         if (coverCur > 0) dernierAppReel = coverCur;
         if (coverCur != coverLastApp) {
             // changement d'application : on ne pose un voile que s'il n'y en a pas déjà un,
