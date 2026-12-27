@@ -55,7 +55,7 @@ public class MaskService extends AccessibilityService {
     private static String lastLogMsg = "";
 
     private static final int COLOR_TEST = 0x88FF0000;
-    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14", "kplus", "igsrch", "pont"};
+    private static final String[] KEYS = {"title", "cam", "metaai", "actus", "commu", "disctxt", "appelstxt", "fb1", "fb2", "fb3", "fb4", "fb5", "fb6", "fo1", "fo2", "fo3", "fo4", "fo5", "ms1", "ms2", "ms3", "ms4", "ms5", "ms6", "fobar", "fbbar", "msbar", "fbsvback", "fbsvforum", "ig1", "ubar", "ig2", "ig3", "ptop", "ig4", "ig5", "ig6", "ig7", "ig8", "ig9", "ig10", "ig11", "ig12", "ig13", "ig14", "kplus", "igsrch", "pont"};
     static final String DEFAULT_COLOR_MS = "#000000";
     static final String DEFAULT_COLOR_FO = "#242526";
     static final String MESSENGER = "com.facebook.orca";
@@ -1172,6 +1172,10 @@ public class MaskService extends AccessibilityService {
                 return Color.BLACK;
             }
         }
+        if (key.equals("fbbar")) {
+            try { return Color.parseColor(prefs.getString("focolor", DEFAULT_COLOR_FO).trim()); }
+            catch (Exception e) { return Color.parseColor(DEFAULT_COLOR_FO); }
+        }
         if (key.startsWith("fbsv") || (savedPage && key.startsWith("fb"))) {
             try {
                 return Color.parseColor(prefs.getString("fbsvcolor", "#242526").trim());
@@ -1426,7 +1430,11 @@ public class MaskService extends AccessibilityService {
             show = now - fbBarSeen < 200;   // petit sursis pour ne pas clignoter
         }
         Map<String, Rect> want = new HashMap<>();
-        if (show) {
+        if (show && prefs.getBoolean("fb_fakebar", true)) {
+            // même barre redessinée que dans Forum, posée par-dessus celle de Facebook
+            Rect b = barGeom();
+            want.put("fbbar", new Rect(0, b.top, W, b.bottom));
+        } else if (show) {
             for (int i = 1; i <= 6; i++) {
                 if (prefs.getBoolean("fb" + i, FB_DEFAULT[i - 1])) want.put("fb" + i, fbRect(i));
             }
@@ -3288,8 +3296,33 @@ public class MaskService extends AccessibilityService {
         if (canvas != null) canvas.invalidate();
     }
 
+    private int fbSelected = 0;
+
+    /**
+     * La barre de Facebook reprend les cases de Forum : accueil, IA, Enregistrements,
+     * notifications, Messenger. Les deux raccourcis gardent le même rôle qu'ailleurs.
+     */
+    private void fbBarTap(float x) {
+        int slot = Math.max(1, Math.min(5, (int) (x / (W / 5f)) + 1));
+        if (fbSelected != slot) {
+            fbSelected = slot;
+            if (prefs.getBoolean("cover_tab", true)) startCover(9, prefs.getInt("cover_max", 1500));
+            if (canvas != null) canvas.invalidate();
+        }
+        if (slot == 3 && prefs.getBoolean("fo3", true)) { openSaved(); return; }
+        if (slot == 5 && prefs.getBoolean("fo5", true)) { openMessenger(); return; }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        int[] vers = {1, 2, 0, 5, 6};          // la case 3 n'a pas d'équivalent direct
+        int cible = vers[slot - 1];
+        if (cible > 0) fbClick(root, cible);
+    }
+
     private void fakeBarTap(float x) {
         int slot = Math.max(1, Math.min(5, (int) (x / (W / 5f)) + 1));
+        if (foSelected != slot && prefs.getBoolean("cover_tab", true)) {
+            startCover(10, prefs.getInt("cover_max", 1500));
+        }
         if (slot == 3 && prefs.getBoolean("fo3", true)) { openSaved(); return; }
         if (slot == 5 && prefs.getBoolean("fo5", true)) { openMessenger(); return; }
         if (foNodes.size() == 5) {
@@ -3314,7 +3347,7 @@ public class MaskService extends AccessibilityService {
         float w = g.width() / 5f;
         for (int i = 1; i <= 5; i++) {
             Rect cell = new Rect((int) (g.left + (i - 1) * w), g.top, (int) (g.left + i * w), g.bottom);
-            boolean active = i == foSelected;
+            boolean active = i == (inFacebook ? fbSelected : foSelected);
             if (active) {
                 Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
                 pill.setColor(0xFF3A3B3C);
@@ -3415,7 +3448,7 @@ public class MaskService extends AccessibilityService {
         int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
         if (id > 0) nav = getResources().getDimensionPixelSize(id);
         int bottom = H - nav;
-        return new Rect(0, bottom - dp(78), W, bottom);
+        return new Rect(0, bottom - dp(prefs.getInt("bar_h", 52)), W, bottom);
     }
 
     private Rect foRect(int i) {
@@ -4172,6 +4205,7 @@ public class MaskService extends AccessibilityService {
             case "disctxt": return "WhatsApp · texte Discussions";
             case "appelstxt": return "WhatsApp · texte Appels";
             case "fobar": return "Forum · barre";
+            case "fbbar": return "Facebook · barre";
             case "msbar": return "Messenger · barre";
             case "ms5": return "Messenger · icônes du haut";
             case "ms6": return "Messenger · bouton Meta AI";
@@ -4476,7 +4510,7 @@ public class MaskService extends AccessibilityService {
                         fillIcon(c, g, phos_search(), prefs.getInt("igsrch_icon", 24));
                     }
                     else if (key.equals("ubar")) drawUnifiedBar(c, g);
-                    else if (key.equals("fobar")) drawFakeBar(c, g);
+                    else if (key.equals("fobar") || key.equals("fbbar")) drawFakeBar(c, g);
                     else if (key.equals("msbar")) drawMsBar(c, g);
                     else if (key.equals("fbsvforum"))
                         fillIcon(c, g, phos_forum(), prefs.getInt("meta_icon", 24));
@@ -4803,6 +4837,10 @@ public class MaskService extends AccessibilityService {
                 });
                 else if (key.equals("fobar")) v.setOnTouchListener((vv, ev) -> {
                     if (ev.getAction() == android.view.MotionEvent.ACTION_UP) fakeBarTap(ev.getRawX());
+                    return true;
+                });
+                else if (key.equals("fbbar")) v.setOnTouchListener((vv, ev) -> {
+                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) fbBarTap(ev.getRawX());
                     return true;
                 });
                 try { wm.addView(v, params(g)); slots.put(key, v); } catch (Exception ignored) { }

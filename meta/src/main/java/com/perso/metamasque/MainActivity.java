@@ -137,6 +137,8 @@ public class MainActivity extends Activity {
 
         title("Apparence");
         check("fo_fakebar", "Barre de Forum toujours visible, même au défilement", true);
+        check("fb_fakebar", "Même barre redessinée dans Facebook", true);
+        number("bar_h", 52, 30, 110, "Hauteur de la barre du bas (dp)");
         number("bar_icon", 25, 14, 40, "Taille des icônes de la barre (dp)");
         number("meta_icon", 24, 14, 40, "Taille des autres icônes (dp)");
         hex("fbcolor", MaskService.DEFAULT_COLOR_FB, "Couleur des caches de Facebook");
@@ -145,6 +147,7 @@ public class MainActivity extends Activity {
 
         title("Écran de passage");
         help("L'écran noir à l'ouverture, le temps que les caches se posent.");
+        check("cover_tab", "Aussi en changeant de case dans la barre", true);
         number("cover_fade", 150, 0, 600, "Fondu (ms)");
         number("cover_max", 1500, 300, 5000, "Durée maximale (ms)");
         number("cover_icon", 44, 20, 90, "Taille de l'icône (dp)");
