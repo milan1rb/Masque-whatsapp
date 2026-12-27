@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
         check("phone_bar_recent", "Bouton Téléphone de la barre du bas : ouvre Récents", true);
         help("Le trait et la hauteur de la barre se règlent dans la page Barre.");
 
-        // ---------- Autres applications : Kiwi, Messenger ----------
+        // ---------- Autres applications : Kiwi ----------
         cur = pageAutres;
         title("Pont Gmail / Agenda");
         help("Une pastille ronde, posée au même endroit dans Gmail et dans l'Agenda : "
@@ -254,33 +254,6 @@ public class MainActivity extends Activity {
         help("Dans un groupe d'onglets, le « + » en bas à droite ouvre une page d'accueil : "
                 + "il appuie sur le bouton Accueil en haut à gauche.");
         check("kiwi_on", "Activer sur Kiwi Browser", true);
-
-        // ---------- Page Messenger ----------
-        cur = pageAutres;
-        title("Messenger");
-        help("Barre du bas à 4 cases. La 4e devient un bouton qui ramène sur Forum.");
-        check("ms_enabled", "Activer sur Messenger", true);
-        check("ms_fakebar", "Barre du bas redessinée dans le style de Forum", true);
-        check("ms1", "1 · Discussions", false);
-        check("ms2", "2 · Personnes", true);
-        check("ms3", "3 · Notifications", true);
-        check("ms4", "4 · Menu → remplacé par Forum", true);
-        check("ms5", "Icônes en haut à droite (nouveau message, Facebook)", true);
-        check("ms6", "Bouton Meta AI (rond ou allongé)", true);
-        check("ai_debug", "Afficher le cache Meta AI en rectangle rouge (pour le régler)", false);
-        button("Ajuster le cache Meta AI dans Messenger", v -> {
-            prefs.edit().putBoolean("adjust", true).apply();
-            Intent ms = getPackageManager().getLaunchIntentForPackage("com.facebook.orca");
-            if (ms == null) { toast("Messenger introuvable"); return; }
-            startActivity(ms);
-        });
-        button("Remettre le cache Meta AI à sa position d'origine", v -> {
-            prefs.edit().remove("ms6L").remove("ms6T").remove("ms6R").remove("ms6B").apply();
-            toast("Position d'origine rétablie");
-        });
-        hex("mscolor", MaskService.DEFAULT_COLOR_MS, "Couleur de la barre de Messenger");
-        button("Personnaliser les blocs dans Messenger", v -> openApp("com.facebook.orca", "adjust"));
-
 
         // ---------- Diagnostic ----------
         cur = root;

@@ -78,6 +78,15 @@ public class MainActivity extends Activity {
             toast("Ouvre maintenant l'application Forum");
         });
 
+        // ---------- Messenger ----------
+        title("Messenger");
+        help("Même barre que dans Forum. La troisième case ouvre tes Enregistrements, "
+                + "la cinquième ramène sur Forum.");
+        check("ms_enabled", "Activer sur Messenger", true);
+        check("ms_fakebar", "Barre du bas redessinée", true);
+        check("ms5", "Cacher les icônes en haut à droite", true);
+        check("ms6", "Cacher le bouton Meta AI", true);
+
         // ---------- Avancé ----------
         CheckBox plus = new CheckBox(this);
         plus.setText("Afficher les réglages avancés");
@@ -94,6 +103,12 @@ public class MainActivity extends Activity {
         help("Ouvre l'application en mode réglage : tu déplaces chaque bloc au doigt.");
         button("Placer les blocs dans Facebook",
                 v -> openApp("com.facebook.katana", "adjust"));
+        button("Placer les blocs dans Messenger",
+                v -> openApp("com.facebook.orca", "adjust"));
+        button("Remettre le bouton Meta AI à sa place", v -> {
+            prefs.edit().remove("ms6L").remove("ms6T").remove("ms6R").remove("ms6B").apply();
+            toast("Position d'origine rétablie");
+        });
         button("Placer les blocs dans Forum", v -> {
             String fp = prefs.getString("forum_pkg", "");
             openApp(fp.isEmpty() ? "com.facebook.ember" : fp, "adjust");
@@ -144,6 +159,7 @@ public class MainActivity extends Activity {
         hex("fbcolor", MaskService.DEFAULT_COLOR_FB, "Couleur des caches de Facebook");
         hex("fbsvcolor", "#242526", "Couleur de la barre des Enregistrements");
         hex("focolor", MaskService.DEFAULT_COLOR_FO, "Couleur de la barre de Forum");
+        hex("mscolor", MaskService.DEFAULT_COLOR_MS, "Couleur de la barre de Messenger");
 
         title("Écran de passage");
         help("L'écran noir à l'ouverture, le temps que les caches se posent.");

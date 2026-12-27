@@ -91,6 +91,8 @@ public class MaskService extends AccessibilityService {
     private long coverEndAt = 0;           // début du fondu de sortie, 0 si aucun
     private int coverLastApp = 0;          // application précédente
     private int coverCur = 0;              // application affichée, Agenda compris (8)
+    private int dernierAppReel = 0;        // dernière application réelle vue
+    private int dernierCouvert = 0;        // dernière application déjà couverte
     private View coverBlock;               // fenêtre qui retient les appuis pendant le passage
     private final Runnable coverOff = () -> setCover(0);
     private boolean igHome = false;        // Instagram : page d'accueil (« Pour vous »)
@@ -382,6 +384,7 @@ public class MaskService extends AccessibilityService {
                 : pontApp == 8 ? 8
                 : pkg.equals(FB) ? 9
                 : isForum(pkg) ? 10
+                : pkg.equals(MESSENGER) ? 11
                 : 0;
         if (ubarActive == 0) ubarOn = false;
         else if (ubarActive == 5) ubarOn = prefs.getBoolean("ubar_on", true);
@@ -395,10 +398,12 @@ public class MaskService extends AccessibilityService {
             lastBarApp = ubarActive;
             if (pageAnimAt == 0) barPage = ubarActive >= 6 ? 1 : 0;
         }
+        if (coverCur > 0) dernierAppReel = coverCur;
         if (coverCur != coverLastApp) {
             // changement d'application : on ne pose un voile que s'il n'y en a pas déjà un,
             // sinon celui de l'appui sur la barre serait remplacé en cours de route
-            if (coverCur > 0 && coverApp == 0) startCover(coverCur);
+            // un aller-retour vers une fenêtre système ne doit pas rejouer la transition
+            if (coverCur > 0 && coverApp == 0 && coverCur != dernierCouvert) startCover(coverCur);
             if (coverCur == 0) setCover(0);
             coverLastApp = coverCur;
         }
@@ -420,20 +425,21 @@ public class MaskService extends AccessibilityService {
             handleForum(active, SystemClock.uptimeMillis());
             return;
         }
-        // Meta Masque ne s'occupe que de Facebook et de Forum : partout ailleurs,
+        if (pkg.equals(MESSENGER)) {
+            handleMessenger(active, SystemClock.uptimeMillis());
+            return;
+        }
+        // Meta Masque ne s'occupe que de Facebook, Forum et Messenger : partout ailleurs,
         // il retire ses caches et ne touche à rien.
-        if (!pkg.equals(FB)) {
+        if (true) {
             hidePicker();
             hideTuner();
             hideAdjuster();
             showMasks(new HashMap<>(), 0);
             inWhatsApp = false;
             inFacebook = false;
+            inMessenger = false;
             phase = 0;
-            return;
-        }
-        if (pkg.equals(MESSENGER)) {
-            handleMessenger(active, SystemClock.uptimeMillis());
             return;
         }
         if (isInsta(pkg)) {
@@ -1368,6 +1374,7 @@ public class MaskService extends AccessibilityService {
 
     private void handleFacebook(AccessibilityNodeInfo root, long now) {
         adjusterTick();
+        inMessenger = false;
         if (!inFacebook) {
             inFacebook = true;
             fbEnterTime = now;
@@ -1579,6 +1586,8 @@ public class MaskService extends AccessibilityService {
     }
 
     private void handleForum(AccessibilityNodeInfo root, long now) {
+        inMessenger = false;
+        inFacebook = false;
         adjusterTick();
         inWhatsApp = false;
         inFacebook = false;
@@ -3347,7 +3356,7 @@ public class MaskService extends AccessibilityService {
         float w = g.width() / 5f;
         for (int i = 1; i <= 5; i++) {
             Rect cell = new Rect((int) (g.left + (i - 1) * w), g.top, (int) (g.left + i * w), g.bottom);
-            boolean active = i == (inFacebook ? fbSelected : foSelected);
+            boolean active = i == (inMessenger ? msSelected : inFacebook ? fbSelected : foSelected);
             if (active) {
                 Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
                 pill.setColor(0xFF3A3B3C);
@@ -3362,6 +3371,8 @@ public class MaskService extends AccessibilityService {
             else if (i == 2) ic = phos_ask();
             else if (i == 3) ic = prefs.getBoolean("fo3", true) ? phos_bookmark() : phos_plus();
             else if (i == 4) ic = phos_bell();
+            // depuis Messenger, la dernière case ramène vers Forum
+            else if (inMessenger) ic = phos_forum();
             else ic = prefs.getBoolean("fo5", true) ? phos_messenger() : phos_profile();
             fillIcon(c, cell, ic, taille);
             iconColor = 0xFFFFFFFF;
@@ -3500,6 +3511,8 @@ public class MaskService extends AccessibilityService {
     private boolean msEver = false, msBarCached = false;
 
     private void handleMessenger(AccessibilityNodeInfo root, long now) {
+        inMessenger = true;
+        inFacebook = false;
         adjusterTick();
         inWhatsApp = false;
         inFacebook = false;
@@ -3562,7 +3575,8 @@ public class MaskService extends AccessibilityService {
         if (show) {
             if (prefs.getBoolean("ms_fakebar", true)) {
                 Rect r1 = msRect(1);
-                want.put("msbar", new Rect(0, r1.top, W, r1.bottom));
+                Rect bg = barGeom();
+                want.put("msbar", new Rect(0, bg.top, W, bg.bottom));
             } else {
                 for (int i = 1; i <= 4; i++) {
                     if (prefs.getBoolean("ms" + i, MS_DEFAULT[i - 1])) want.put("ms" + i, msRect(i));
@@ -3607,6 +3621,26 @@ public class MaskService extends AccessibilityService {
     private Rect msAi = null;
     private int msBarTop = -1;
     private int msSelected = 1;
+
+    private boolean inMessenger = false;
+
+    private void msBarTapNeuf(float x) {
+        int slot = Math.max(1, Math.min(5, (int) (x / (W / 5f)) + 1));
+        if (msSelected != slot) {
+            msSelected = slot;
+            if (prefs.getBoolean("cover_tab", true)) startCover(11, prefs.getInt("cover_max", 1500));
+            if (canvas != null) canvas.invalidate();
+        }
+        if (slot == 3) { openSaved(); return; }
+        if (slot == 5) { openForum(); return; }
+        if (slot == 1 && msNodes.size() >= 1) {
+            try {
+                AccessibilityNodeInfo n = msNodes.get(0);
+                n.refresh();
+                n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            } catch (Exception ignored) { }
+        }
+    }
 
     private void msBarTap(float x) {
         int slot = Math.max(1, Math.min(5, (int) (x / (W / 5f)) + 1));
@@ -4431,6 +4465,7 @@ public class MaskService extends AccessibilityService {
                     : coverIcon == 6 ? phos_tg() : coverIcon == 7 ? phos_sg()
                     : coverIcon == 8 ? phos_agenda()
                     : coverIcon == 9 ? phos_fb() : coverIcon == 10 ? phos_forum()
+                    : coverIcon == 11 ? phos_messenger()
                     : phos_phone2(),
                     prefs.getInt("cover_icon", 44));
             iconColor = 0xFFFFFFFF;
@@ -4511,7 +4546,7 @@ public class MaskService extends AccessibilityService {
                     }
                     else if (key.equals("ubar")) drawUnifiedBar(c, g);
                     else if (key.equals("fobar") || key.equals("fbbar")) drawFakeBar(c, g);
-                    else if (key.equals("msbar")) drawMsBar(c, g);
+                    else if (key.equals("msbar")) drawFakeBar(c, g);
                     else if (key.equals("fbsvforum"))
                         fillIcon(c, g, phos_forum(), prefs.getInt("meta_icon", 24));
                     else if (key.equals("fo5"))
@@ -4725,7 +4760,8 @@ public class MaskService extends AccessibilityService {
         java.util.Collections.sort(shownKeys);
         ensureCanvas();
         if (canvas != null) canvas.set(drawOnDisplay ? want : new HashMap<>());
-        if (coverApp > 0 && coverApp == coverCur && !want.isEmpty()) {
+        if (coverApp > 0 && coverApp == coverCur
+                && (!want.isEmpty() || SystemClock.uptimeMillis() - coverAt > 400)) {
             // Le voile ne se lève que lorsque les caches de l'application visée sont
             // posés ET stables : deux passages de suite doivent donner les mêmes.
             // Sans cela il se lèverait sur un écran encore à moitié construit.
@@ -4733,6 +4769,7 @@ public class MaskService extends AccessibilityService {
             if (keys.equals(coverKeys)) {
                 handler.removeCallbacks(coverOff);
                 handler.post(coverOff);
+                dernierCouvert = coverApp;
             }
             coverKeys = keys;
         } else if (coverApp == 0) {
@@ -4800,7 +4837,7 @@ public class MaskService extends AccessibilityService {
                 else if (key.equals("ms4")) v.setOnClickListener(x -> openForum());
                 else if (key.equals("fbsvforum")) v.setOnClickListener(x -> openForum());
                 else if (key.equals("msbar")) v.setOnTouchListener((vv, ev) -> {
-                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) msBarTap(ev.getRawX());
+                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) msBarTapNeuf(ev.getRawX());
                     return true;
                 });
                 else if (key.equals("igsrch")) v.setOnTouchListener((vv, ev) -> {

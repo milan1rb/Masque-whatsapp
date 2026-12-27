@@ -402,10 +402,7 @@ public class MaskService extends AccessibilityService {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
         }
         // Facebook et Forum ont leur propre application : Meta Masque.
-        if (pkg.equals(MESSENGER)) {
-            handleMessenger(active, SystemClock.uptimeMillis());
-            return;
-        }
+        // Messenger a rejoint Meta Masque, avec Facebook et Forum.
         if (isInsta(pkg)) {
             handleInstagram(active, SystemClock.uptimeMillis());
             return;
