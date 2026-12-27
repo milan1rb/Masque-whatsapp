@@ -93,6 +93,7 @@ public class MaskService extends AccessibilityService {
     private int coverCur = 0;              // application affichée, Agenda compris (8)
     private int dernierAppReel = 0;        // dernière application réelle vue
     private int dernierCouvert = 0;        // dernière application déjà couverte
+    private int coverSlot = 0;             // case de la barre touchée, pour son icône
     private View coverBlock;               // fenêtre qui retient les appuis pendant le passage
     private final Runnable coverOff = () -> setCover(0);
     private boolean igHome = false;        // Instagram : page d'accueil (« Pour vous »)
@@ -390,7 +391,10 @@ public class MaskService extends AccessibilityService {
             // changement d'application : on ne pose un voile que s'il n'y en a pas déjà un,
             // sinon celui de l'appui sur la barre serait remplacé en cours de route
             // un aller-retour vers une fenêtre système ne doit pas rejouer la transition
-            if (coverCur > 0 && coverApp == 0 && coverCur != dernierCouvert) startCover(coverCur);
+            if (coverCur > 0 && coverApp == 0 && coverCur != dernierCouvert) {
+                coverSlot = 0;
+                startCover(coverCur);
+            }
             if (coverCur == 0) setCover(0);
             coverLastApp = coverCur;
         }
@@ -1624,6 +1628,7 @@ public class MaskService extends AccessibilityService {
             foSeen = now;
             foEver = true;
         }
+        allerOngletVoulu();
         Map<String, Rect> want = new HashMap<>();
         if (prefs.getBoolean("fo_fakebar", true)) {
             // Fausse barre : toujours là, sauf si l'on tape du texte en bas de l'écran
@@ -1764,9 +1769,19 @@ public class MaskService extends AccessibilityService {
         startCover(app, prefs.getInt("cover_max", 1500));
     }
 
+    /** L'icône de la case touchée, pour que le passage montre où l'on va. */
+    private Path barIcon(int slot) {
+        if (slot == 1) return phos_home();
+        if (slot == 2) return phos_ask();
+        if (slot == 3) return phos_bookmark();
+        if (slot == 4) return phos_bell();
+        return phos_messenger();
+    }
+
     private void startCover(int app, int max) {
         if (!prefs.getBoolean("cover_on", true)) return;
         if (coverApp != app) coverAt = SystemClock.uptimeMillis();
+        else coverAt = SystemClock.uptimeMillis();
         coverApp = app;
         coverIcon = app;
         coverEndAt = 0;
@@ -3306,8 +3321,7 @@ public class MaskService extends AccessibilityService {
      */
     private void barTap(float x) {
         int slot = Math.max(1, Math.min(5, (int) (x / (W / 5f)) + 1));
-        boolean ailleurs = slot == 3 || slot == 5;
-        if (!ailleurs && !inForumNow()) ailleurs = true;
+        coverSlot = slot;
         if (prefs.getBoolean("cover_tab", true) && coverCur > 0) {
             startCover(coverCur, prefs.getInt("cover_max", 1500));
         }
@@ -3324,7 +3338,30 @@ public class MaskService extends AccessibilityService {
                 }
             } catch (Exception ignored) { }
         }
+        // on vient d'ailleurs : Forum s'ouvre, et l'onglet voulu est appuyé dès qu'il paraît
+        foVoulu = slot;
+        foVouluAt = SystemClock.uptimeMillis();
         openForum();
+    }
+
+    private int foVoulu = 0;
+    private long foVouluAt = 0;
+
+    /** À l'arrivée dans Forum, aller sur l'onglet demandé depuis une autre application. */
+    private void allerOngletVoulu() {
+        if (foVoulu == 0) return;
+        if (SystemClock.uptimeMillis() - foVouluAt > 8000) { foVoulu = 0; return; }
+        if (foNodes.size() != 5) return;
+        try {
+            AccessibilityNodeInfo n = foNodes.get(foVoulu - 1);
+            n.refresh();
+            if (n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                log("Forum : onglet " + foVoulu + " ouvert à l'arrivée");
+                foSelected = foVoulu;
+                foVoulu = 0;
+                if (canvas != null) canvas.invalidate();
+            }
+        } catch (Exception ignored) { }
     }
 
     private boolean inForumNow() {
@@ -3616,6 +3653,16 @@ public class MaskService extends AccessibilityService {
     }
 
     private Rect ms6Rect() {
+        // D'abord le bouton tel qu'il est vraiment à l'écran : sa place a changé avec les
+        // versions de Messenger, et une position figée finit toujours par tomber à côté.
+        if (msAi != null && prefs.getBoolean("ms6_auto", true)) {
+            Rect r = new Rect(msAi);
+            int m = dp(prefs.getInt("ms6_marge", 4));
+            r.inset(-m, -m);
+            if (r.left < 0) r.left = 0;
+            if (r.right > W) r.right = W;
+            return r;
+        }
         return new Rect(W - dp(275) + prefs.getInt("ms6L", 0), H - dp(158) + prefs.getInt("ms6T", 0),
                 W - dp(2) + prefs.getInt("ms6R", 0), H - dp(108) + prefs.getInt("ms6B", 0));
     }
@@ -4463,6 +4510,10 @@ public class MaskService extends AccessibilityService {
             c.drawColor(a << 24);
             Rect g = new Rect(W / 2 - dp(40), H / 2 - dp(40), W / 2 + dp(40), H / 2 + dp(40));
             iconColor = (a << 24) | 0x00E4E6EB;
+            if (coverSlot > 0) {
+                fillIcon(c, g, barIcon(coverSlot), prefs.getInt("cover_icon", 44));
+                return;
+            }
             fillIcon(c, g, coverIcon == 1 ? phos_wa() : coverIcon == 2 ? phos_ig()
                     : coverIcon == 3 ? phos_sms() : coverIcon == 4 ? phos_gmail()
                     : coverIcon == 6 ? phos_tg() : coverIcon == 7 ? phos_sg()

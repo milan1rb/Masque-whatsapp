@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
         check("ms_fakebar", "Barre du bas redessinée", true);
         check("ms5", "Cacher les icônes en haut à droite", true);
         check("ms6", "Cacher le bouton Meta AI", true);
+        check("ms6_auto", "Suivre le bouton Meta AI tout seul", true);
 
         // ---------- Avancé ----------
         CheckBox plus = new CheckBox(this);
@@ -177,6 +178,7 @@ public class MainActivity extends Activity {
         number("fbsv_top", 0, 0, 60, "Décalage sous l'heure (dp)");
         number("fbsv_h", 44, 20, 90, "Hauteur (dp)");
         number("fbsv_w", 64, 30, 140, "Largeur de chacun (dp)");
+        number("ms6_marge", 4, 0, 40, "Marge autour du bouton Meta AI (dp)");
     }
 
     @Override
