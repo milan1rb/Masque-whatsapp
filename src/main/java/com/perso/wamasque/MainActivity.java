@@ -26,7 +26,6 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView summary;
     private TextView dumpView;
-    private TextView forumInfo;
     private LinearLayout root;
     private LinearLayout cur;
     private LinearLayout pageBar, pageWa, pageIg, pagePhone, pageAutres;
@@ -235,7 +234,7 @@ public class MainActivity extends Activity {
         check("phone_bar_recent", "Bouton Téléphone de la barre du bas : ouvre Récents", true);
         help("Le trait et la hauteur de la barre se règlent dans la page Barre.");
 
-        // ---------- Autres applications : Facebook, Forum, Messenger ----------
+        // ---------- Autres applications : Kiwi, Messenger ----------
         cur = pageAutres;
         title("Pont Gmail / Agenda");
         help("Une pastille ronde, posée au même endroit dans Gmail et dans l'Agenda : "
@@ -250,91 +249,11 @@ public class MainActivity extends Activity {
         hex("pont_col", "#4A6FA5", "Couleur de la pastille");
 
         cur = pageAutres;
-        title("Facebook et Forum");
-        help("Ces deux masques reprennent maintenant les codes du reste : les icônes sont "
-                + "celles de Phosphor, comme la barre du bas, et l'écran de passage noir "
-                + "s'affiche à l'ouverture, le temps que les caches se posent. Les durées "
-                + "de cet écran se règlent dans la section Barre.");
-        number("meta_icon", 24, 14, 40, "Taille des icônes Facebook et Forum (dp)");
-
         cur = pageAutres;
         title("Kiwi Browser");
         help("Dans un groupe d'onglets, le « + » en bas à droite ouvre une page d'accueil : "
                 + "il appuie sur le bouton Accueil en haut à gauche.");
         check("kiwi_on", "Activer sur Kiwi Browser", true);
-
-        cur = pageAutres;
-        title("Facebook");
-        help("Barre du bas : les boutons cochés sont masqués et bloqués en permanence.");
-        check("fb_enabled", "Activer sur Facebook", true);
-        check("fb1", "1 · Accueil", true);
-        check("fb2", "2 · Vidéos", true);
-        check("fb3", "3 · Amis", true);
-        check("fb4", "4 · Groupes", false);
-        check("fb5", "5 · Notifications", false);
-        check("fb6", "6 · Profil / menu", true);
-        hex("fbcolor", MaskService.DEFAULT_COLOR_FB, "Couleur des caches sur Facebook");
-        button("Personnaliser les blocs dans Facebook", v -> openApp("com.facebook.katana", "adjust"));
-        check("fbsaved", "Page Enregistrements : flèche masquée, raccourci Forum en haut à droite", true);
-        hex("fbsvcolor", "#242526", "Couleur de la barre du haut des Enregistrements");
-
-        title("Macro Facebook");
-        help("À l'ouverture de Facebook, appuyer automatiquement sur une des 6 cases.");
-        final String[] names = {"Aucune", "1 · Accueil", "2 · Vidéos", "3 · Amis",
-                "4 · Groupes", "5 · Notifications", "6 · Profil / menu"};
-        Button macro = new Button(this);
-        Runnable label = () -> macro.setText("Ouvrir au lancement : " + names[prefs.getInt("fb_macro", 0)]);
-        label.run();
-        macro.setOnClickListener(v -> {
-            prefs.edit().putInt("fb_macro", (prefs.getInt("fb_macro", 0) + 1) % names.length).apply();
-            label.run();
-        });
-        cur.addView(macro);
-        button("Redétecter la position des boutons", v -> {
-            prefs.edit().putBoolean("fb_reset", true).apply();
-            toast("Positions redétectées à la prochaine ouverture de Facebook");
-        });
-
-        // ---------- Page Forum ----------
-        cur = pageAutres;
-        title("Forum");
-        help("Barre du bas à 5 cases. La 3e ouvre tes Enregistrements Facebook, la 5e ouvre Messenger.");
-        check("fo_enabled", "Activer sur Forum", true);
-        check("fo_fakebar", "Fausse barre toujours visible (ne disparaît plus au défilement)", true);
-        check("fo1", "1 · Accueil", false);
-        check("fo2", "2 · Demander (IA)", false);
-        check("fo3", "3 · Créer → remplacé par Enregistrements", true);
-        check("fo4", "4 · Notifications", false);
-        check("fo5", "5 · Profil → remplacé par Messenger", true);
-        hex("focolor", MaskService.DEFAULT_COLOR_FO, "Couleur de la barre de Forum");
-        button("Personnaliser les blocs dans Forum", v -> {
-            String fp = prefs.getString("forum_pkg", "");
-            openApp(fp.isEmpty() ? "com.facebook.ember" : fp, "adjust");
-        });
-
-        help("Si le bouton Enregistrements ouvre Facebook sans aller sur la bonne page, change de méthode et teste.");
-        Button method = new Button(this);
-        Runnable mLabel = () -> method.setText("Méthode Enregistrements : "
-                + (prefs.getInt("saved_method", 1) + 1) + " / " + MaskService.SAVED_URIS.length);
-        mLabel.run();
-        method.setOnClickListener(v -> {
-            prefs.edit().putInt("saved_method",
-                    (prefs.getInt("saved_method", 1) + 1) % MaskService.SAVED_URIS.length).apply();
-            mLabel.run();
-        });
-        cur.addView(method);
-        button("Tester cette méthode", v -> {
-            if (MaskService.instance != null) MaskService.instance.openSaved();
-            else toast("Active d'abord le service");
-        });
-        forumInfo = new TextView(this);
-        forumInfo.setTextSize(13);
-        forumInfo.setPadding(0, dp(8), 0, 0);
-        cur.addView(forumInfo);
-        button("Détecter l'application Forum", v -> {
-            prefs.edit().putBoolean("forum_detect", true).apply();
-            toast("Ouvre maintenant l'application Forum");
-        });
 
         // ---------- Page Messenger ----------
         cur = pageAutres;
@@ -412,11 +331,6 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
-        if (forumInfo != null) {
-            String fp = prefs.getString("forum_pkg", "");
-            forumInfo.setText(fp.isEmpty() ? "Application Forum : pas encore détectée"
-                    : "Application Forum : " + fp);
-        }
         boolean on = MaskService.running;
         status.setText(on ? "✅ Service actif" : "❌ Service inactif");
         status.setTextColor(on ? 0xFF4CAF50 : 0xFFE53935);

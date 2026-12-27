@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Meta Masque</string>
+    <string name="service_desc">Cache ce qu'il faut dans Facebook et dans Forum.</string>
+</resources>

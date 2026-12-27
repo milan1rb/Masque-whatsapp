@@ -378,11 +378,7 @@ public class MaskService extends AccessibilityService {
                 : (isTelegram(pkg) ? 6 : (isSignal(pkg) ? 7 : 0))))));
         pontApp = isGmail(pkg) ? 4 : (isAgenda(pkg) ? 8 : 0);
         // l'Agenda n'est pas dans la barre, mais il a droit au même écran de passage
-        coverCur = ubarActive > 0 ? ubarActive
-                : pontApp == 8 ? 8
-                : pkg.equals(FB) ? 9
-                : isForum(pkg) ? 10
-                : 0;
+        coverCur = ubarActive > 0 ? ubarActive : (pontApp == 8 ? 8 : 0);
         if (ubarActive == 0) ubarOn = false;
         else if (ubarActive == 5) ubarOn = prefs.getBoolean("ubar_on", true);
         else if (ubarActive >= 3) {
@@ -405,21 +401,7 @@ public class MaskService extends AccessibilityService {
         if (isInsta(pkg) && !pkg.equals(prefs.getString("ig_pkg", ""))) {
             prefs.edit().putString("ig_pkg", pkg).apply();   // on retient le vrai nom, même cloné
         }
-        if (pkg.equals(FB)) {
-            handleFacebook(active, SystemClock.uptimeMillis());
-            return;
-        }
-        if (prefs.getBoolean("forum_detect", false) && !pkg.equals(getPackageName())
-                && !pkg.equals(launcherPkg) && !pkg.equals("com.android.systemui")
-                && !isWa(pkg) && !pkg.equals(FB) && !pkg.equals(MESSENGER)
-                && !pkg.equals(INSTA)) {
-            prefs.edit().putString("forum_pkg", pkg).putBoolean("forum_detect", false).apply();
-            log("Forum détecté : " + pkg);
-        }
-        if (isForum(pkg)) {
-            handleForum(active, SystemClock.uptimeMillis());
-            return;
-        }
+        // Facebook et Forum ont leur propre application : Meta Masque.
         if (pkg.equals(MESSENGER)) {
             handleMessenger(active, SystemClock.uptimeMillis());
             return;

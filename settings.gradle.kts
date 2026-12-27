@@ -14,3 +14,5 @@ include(":tgs")
 include(":feeder")
 
 include(":couleur")
+
+include(":meta")
