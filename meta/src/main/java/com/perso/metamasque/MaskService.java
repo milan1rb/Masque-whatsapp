@@ -1448,10 +1448,11 @@ public class MaskService extends AccessibilityService {
         }
         // Page des Enregistrements : flèche retour masquée, raccourci Forum à la place de la loupe
         if (prefs.getBoolean("fbsaved", true) && onSavedPage(root)) {
-            int sb = statusBar();
-            int bottom = sb + dp(46);             // s'arrête au-dessus du trait de séparation
-            want.put("fbsvback", new Rect(0, sb, dp(64), bottom));
-            want.put("fbsvforum", new Rect(W - dp(64), sb, W, bottom));
+            int haut = statusBar() + dp(prefs.getInt("fbsv_top", 0));
+            int bas = haut + dp(prefs.getInt("fbsv_h", 44));
+            int large = dp(prefs.getInt("fbsv_w", 64));
+            want.put("fbsvback", new Rect(0, haut, large, bas));
+            want.put("fbsvforum", new Rect(W - large, haut, W, bas));
             savedPage = true;
         } else {
             savedPage = false;
@@ -3311,20 +3312,36 @@ public class MaskService extends AccessibilityService {
      * La barre de Facebook reprend les cases de Forum : accueil, IA, Enregistrements,
      * notifications, Messenger. Les deux raccourcis gardent le même rôle qu'ailleurs.
      */
-    private void fbBarTap(float x) {
+    /**
+     * Une seule barre pour les trois applications, à la façon de WaMasque : les cinq cases
+     * mènent toujours aux mêmes endroits, où qu'on se trouve. Dans Forum, les trois cases
+     * de navigation appuient sur ses vrais onglets ; ailleurs, elles ouvrent Forum.
+     */
+    private void barTap(float x) {
         int slot = Math.max(1, Math.min(5, (int) (x / (W / 5f)) + 1));
-        if (fbSelected != slot) {
-            fbSelected = slot;
-            if (prefs.getBoolean("cover_tab", true)) startCover(9, prefs.getInt("cover_max", 1500));
-            if (canvas != null) canvas.invalidate();
+        boolean ailleurs = slot == 3 || slot == 5;
+        if (!ailleurs && !inForumNow()) ailleurs = true;
+        if (prefs.getBoolean("cover_tab", true) && coverCur > 0) {
+            startCover(coverCur, prefs.getInt("cover_max", 1500));
         }
-        if (slot == 3 && prefs.getBoolean("fo3", true)) { openSaved(); return; }
-        if (slot == 5 && prefs.getBoolean("fo5", true)) { openMessenger(); return; }
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
-        int[] vers = {1, 2, 0, 5, 6};          // la case 3 n'a pas d'équivalent direct
-        int cible = vers[slot - 1];
-        if (cible > 0) fbClick(root, cible);
+        if (slot == 3) { openSaved(); return; }
+        if (slot == 5) { openMessenger(); return; }
+        if (inForumNow() && foNodes.size() == 5) {
+            try {
+                AccessibilityNodeInfo n = foNodes.get(slot - 1);
+                n.refresh();
+                if (n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    foSelected = slot;
+                    if (canvas != null) canvas.invalidate();
+                    return;
+                }
+            } catch (Exception ignored) { }
+        }
+        openForum();
+    }
+
+    private boolean inForumNow() {
+        return !inFacebook && !inMessenger;
     }
 
     private void fakeBarTap(float x) {
@@ -3356,7 +3373,8 @@ public class MaskService extends AccessibilityService {
         float w = g.width() / 5f;
         for (int i = 1; i <= 5; i++) {
             Rect cell = new Rect((int) (g.left + (i - 1) * w), g.top, (int) (g.left + i * w), g.bottom);
-            boolean active = i == (inMessenger ? msSelected : inFacebook ? fbSelected : foSelected);
+            // la case allumée dit où l'on se trouve, comme dans WaMasque
+            boolean active = inMessenger ? i == 5 : inFacebook ? i == fbSelected : i == foSelected;
             if (active) {
                 Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
                 pill.setColor(0xFF3A3B3C);
@@ -3371,9 +3389,7 @@ public class MaskService extends AccessibilityService {
             else if (i == 2) ic = phos_ask();
             else if (i == 3) ic = prefs.getBoolean("fo3", true) ? phos_bookmark() : phos_plus();
             else if (i == 4) ic = phos_bell();
-            // depuis Messenger, la dernière case ramène vers Forum
-            else if (inMessenger) ic = phos_forum();
-            else ic = prefs.getBoolean("fo5", true) ? phos_messenger() : phos_profile();
+            else ic = phos_messenger();
             fillIcon(c, cell, ic, taille);
             iconColor = 0xFFFFFFFF;
         }
@@ -4547,8 +4563,6 @@ public class MaskService extends AccessibilityService {
                     else if (key.equals("ubar")) drawUnifiedBar(c, g);
                     else if (key.equals("fobar") || key.equals("fbbar")) drawFakeBar(c, g);
                     else if (key.equals("msbar")) drawFakeBar(c, g);
-                    else if (key.equals("fbsvforum"))
-                        fillIcon(c, g, phos_forum(), prefs.getInt("meta_icon", 24));
                     else if (key.equals("fo5"))
                         fillIcon(c, g, phos_messenger(), prefs.getInt("meta_icon", 24));
                     else if (key.equals("fo3"))
@@ -4760,8 +4774,10 @@ public class MaskService extends AccessibilityService {
         java.util.Collections.sort(shownKeys);
         ensureCanvas();
         if (canvas != null) canvas.set(drawOnDisplay ? want : new HashMap<>());
+        long ageVoile = SystemClock.uptimeMillis() - coverAt;
         if (coverApp > 0 && coverApp == coverCur
-                && (!want.isEmpty() || SystemClock.uptimeMillis() - coverAt > 400)) {
+                && ageVoile >= prefs.getInt("cover_min", 600)
+                && (!want.isEmpty() || ageVoile > 400)) {
             // Le voile ne se lève que lorsque les caches de l'application visée sont
             // posés ET stables : deux passages de suite doivent donner les mêmes.
             // Sans cela il se lèverait sur un écran encore à moitié construit.
@@ -4836,10 +4852,7 @@ public class MaskService extends AccessibilityService {
                 else if (key.equals("fo3")) v.setOnClickListener(x -> openSaved());
                 else if (key.equals("ms4")) v.setOnClickListener(x -> openForum());
                 else if (key.equals("fbsvforum")) v.setOnClickListener(x -> openForum());
-                else if (key.equals("msbar")) v.setOnTouchListener((vv, ev) -> {
-                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) msBarTapNeuf(ev.getRawX());
-                    return true;
-                });
+
                 else if (key.equals("igsrch")) v.setOnTouchListener((vv, ev) -> {
                     if (ev.getAction() == android.view.MotionEvent.ACTION_UP) igSearch();
                     return true;
@@ -4872,14 +4885,11 @@ public class MaskService extends AccessibilityService {
                     if (ev.getAction() == android.view.MotionEvent.ACTION_UP) phoneTopTap(ev.getRawX());
                     return true;
                 });
-                else if (key.equals("fobar")) v.setOnTouchListener((vv, ev) -> {
-                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) fakeBarTap(ev.getRawX());
-                    return true;
-                });
-                else if (key.equals("fbbar")) v.setOnTouchListener((vv, ev) -> {
-                    if (ev.getAction() == android.view.MotionEvent.ACTION_UP) fbBarTap(ev.getRawX());
-                    return true;
-                });
+                else if (key.equals("fobar") || key.equals("fbbar") || key.equals("msbar"))
+                    v.setOnTouchListener((vv, ev) -> {
+                        if (ev.getAction() == android.view.MotionEvent.ACTION_UP) barTap(ev.getRawX());
+                        return true;
+                    });
                 try { wm.addView(v, params(g)); slots.put(key, v); } catch (Exception ignored) { }
                 continue;
             }

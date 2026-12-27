@@ -163,10 +163,20 @@ public class MainActivity extends Activity {
 
         title("Écran de passage");
         help("L'écran noir à l'ouverture, le temps que les caches se posent.");
+        check("cover_on", "Afficher l'écran de passage", true);
         check("cover_tab", "Aussi en changeant de case dans la barre", true);
-        number("cover_fade", 150, 0, 600, "Fondu (ms)");
-        number("cover_max", 1500, 300, 5000, "Durée maximale (ms)");
-        number("cover_icon", 44, 20, 90, "Taille de l'icône (dp)");
+        check("cover_block", "Retenir les appuis pendant le passage", true);
+        number("cover_min", 600, 0, 4000, "Durée minimale (ms) — plus grand, plus long");
+        number("cover_fade", 150, 0, 600, "Douceur du fondu (ms)");
+        number("cover_max", 1500, 300, 5000, "Attente maximale si les caches tardent (ms)");
+        number("cover_icon", 44, 16, 120, "Taille de l'icône (dp)");
+
+        title("Caches du haut, page Enregistrements");
+        help("Deux rectangles de couleur, sans icône, posés aux deux coins de la barre "
+                + "du haut. Ajuste-les si l'un déborde.");
+        number("fbsv_top", 0, 0, 60, "Décalage sous l'heure (dp)");
+        number("fbsv_h", 44, 20, 90, "Hauteur (dp)");
+        number("fbsv_w", 64, 30, 140, "Largeur de chacun (dp)");
     }
 
     @Override
