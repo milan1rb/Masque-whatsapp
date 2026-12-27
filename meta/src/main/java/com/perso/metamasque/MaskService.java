@@ -2903,6 +2903,199 @@ public class MaskService extends AccessibilityService {
         return p;
     }
 
+    private Path phos_home() {
+        Path p = new Path();
+        p.moveTo(219.31f, 108.68f);
+        p.lineTo(139.31f, 28.68f);
+        p.cubicTo(133.06f, 22.44f, 122.94f, 22.44f, 116.69f, 28.68f);
+        p.lineTo(36.69f, 108.68f);
+        p.cubicTo(33.67f, 111.67f, 31.98f, 115.75f, 32.00f, 120.00f);
+        p.lineTo(32.00f, 216.00f);
+        p.cubicTo(32.00f, 220.42f, 35.58f, 224.00f, 40.00f, 224.00f);
+        p.lineTo(104.00f, 224.00f);
+        p.cubicTo(108.42f, 224.00f, 112.00f, 220.42f, 112.00f, 216.00f);
+        p.lineTo(112.00f, 160.00f);
+        p.lineTo(144.00f, 160.00f);
+        p.lineTo(144.00f, 216.00f);
+        p.cubicTo(144.00f, 220.42f, 147.58f, 224.00f, 152.00f, 224.00f);
+        p.lineTo(216.00f, 224.00f);
+        p.cubicTo(220.42f, 224.00f, 224.00f, 220.42f, 224.00f, 216.00f);
+        p.lineTo(224.00f, 120.00f);
+        p.cubicTo(224.02f, 115.75f, 222.33f, 111.67f, 219.31f, 108.68f);
+        p.close();
+        p.moveTo(208.00f, 208.00f);
+        p.lineTo(160.00f, 208.00f);
+        p.lineTo(160.00f, 152.00f);
+        p.cubicTo(160.00f, 147.58f, 156.42f, 144.00f, 152.00f, 144.00f);
+        p.lineTo(104.00f, 144.00f);
+        p.cubicTo(99.58f, 144.00f, 96.00f, 147.58f, 96.00f, 152.00f);
+        p.lineTo(96.00f, 208.00f);
+        p.lineTo(48.00f, 208.00f);
+        p.lineTo(48.00f, 120.00f);
+        p.lineTo(128.00f, 40.00f);
+        p.lineTo(208.00f, 120.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_ask() {
+        Path p = new Path();
+        p.moveTo(197.58f, 129.06f);
+        p.lineTo(146.00f, 110.00f);
+        p.lineTo(127.00f, 58.38f);
+        p.cubicTo(124.70f, 52.12f, 118.73f, 47.96f, 112.06f, 47.96f);
+        p.cubicTo(105.39f, 47.96f, 99.42f, 52.12f, 97.12f, 58.38f);
+        p.lineTo(78.00f, 110.00f);
+        p.lineTo(26.38f, 129.00f);
+        p.cubicTo(20.12f, 131.30f, 15.96f, 137.27f, 15.96f, 143.94f);
+        p.cubicTo(15.96f, 150.61f, 20.12f, 156.58f, 26.38f, 158.88f);
+        p.lineTo(78.00f, 178.00f);
+        p.lineTo(97.00f, 229.62f);
+        p.cubicTo(99.30f, 235.88f, 105.27f, 240.04f, 111.94f, 240.04f);
+        p.cubicTo(118.61f, 240.04f, 124.58f, 235.88f, 126.88f, 229.62f);
+        p.lineTo(146.00f, 178.00f);
+        p.lineTo(197.62f, 159.00f);
+        p.cubicTo(203.88f, 156.70f, 208.04f, 150.73f, 208.04f, 144.06f);
+        p.cubicTo(208.04f, 137.39f, 203.88f, 131.42f, 197.62f, 129.12f);
+        p.close();
+        p.moveTo(137.00f, 164.22f);
+        p.cubicTo(134.80f, 165.03f, 133.07f, 166.76f, 132.26f, 168.96f);
+        p.lineTo(112.00f, 223.85f);
+        p.lineTo(91.78f, 169.00f);
+        p.cubicTo(90.97f, 166.78f, 89.22f, 165.03f, 87.00f, 164.22f);
+        p.lineTo(32.15f, 144.00f);
+        p.lineTo(87.00f, 123.78f);
+        p.cubicTo(89.22f, 122.97f, 90.97f, 121.22f, 91.78f, 119.00f);
+        p.lineTo(112.00f, 64.15f);
+        p.lineTo(132.22f, 119.00f);
+        p.cubicTo(133.03f, 121.20f, 134.76f, 122.93f, 136.96f, 123.74f);
+        p.lineTo(191.85f, 144.00f);
+        p.close();
+        p.moveTo(144.00f, 40.00f);
+        p.cubicTo(144.00f, 35.58f, 147.58f, 32.00f, 152.00f, 32.00f);
+        p.lineTo(168.00f, 32.00f);
+        p.lineTo(168.00f, 16.00f);
+        p.cubicTo(168.00f, 11.58f, 171.58f, 8.00f, 176.00f, 8.00f);
+        p.cubicTo(180.42f, 8.00f, 184.00f, 11.58f, 184.00f, 16.00f);
+        p.lineTo(184.00f, 32.00f);
+        p.lineTo(200.00f, 32.00f);
+        p.cubicTo(204.42f, 32.00f, 208.00f, 35.58f, 208.00f, 40.00f);
+        p.cubicTo(208.00f, 44.42f, 204.42f, 48.00f, 200.00f, 48.00f);
+        p.lineTo(184.00f, 48.00f);
+        p.lineTo(184.00f, 64.00f);
+        p.cubicTo(184.00f, 68.42f, 180.42f, 72.00f, 176.00f, 72.00f);
+        p.cubicTo(171.58f, 72.00f, 168.00f, 68.42f, 168.00f, 64.00f);
+        p.lineTo(168.00f, 48.00f);
+        p.lineTo(152.00f, 48.00f);
+        p.cubicTo(147.58f, 48.00f, 144.00f, 44.42f, 144.00f, 40.00f);
+        p.close();
+        p.moveTo(248.00f, 88.00f);
+        p.cubicTo(248.00f, 92.42f, 244.42f, 96.00f, 240.00f, 96.00f);
+        p.lineTo(232.00f, 96.00f);
+        p.lineTo(232.00f, 104.00f);
+        p.cubicTo(232.00f, 108.42f, 228.42f, 112.00f, 224.00f, 112.00f);
+        p.cubicTo(219.58f, 112.00f, 216.00f, 108.42f, 216.00f, 104.00f);
+        p.lineTo(216.00f, 96.00f);
+        p.lineTo(208.00f, 96.00f);
+        p.cubicTo(203.58f, 96.00f, 200.00f, 92.42f, 200.00f, 88.00f);
+        p.cubicTo(200.00f, 83.58f, 203.58f, 80.00f, 208.00f, 80.00f);
+        p.lineTo(216.00f, 80.00f);
+        p.lineTo(216.00f, 72.00f);
+        p.cubicTo(216.00f, 67.58f, 219.58f, 64.00f, 224.00f, 64.00f);
+        p.cubicTo(228.42f, 64.00f, 232.00f, 67.58f, 232.00f, 72.00f);
+        p.lineTo(232.00f, 80.00f);
+        p.lineTo(240.00f, 80.00f);
+        p.cubicTo(244.42f, 80.00f, 248.00f, 83.58f, 248.00f, 88.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_bell() {
+        Path p = new Path();
+        p.moveTo(221.80f, 175.94f);
+        p.cubicTo(216.25f, 166.38f, 208.00f, 139.33f, 208.00f, 104.00f);
+        p.cubicTo(208.00f, 59.82f, 172.18f, 24.00f, 128.00f, 24.00f);
+        p.cubicTo(83.82f, 24.00f, 48.00f, 59.82f, 48.00f, 104.00f);
+        p.cubicTo(48.00f, 139.34f, 39.74f, 166.38f, 34.19f, 175.94f);
+        p.cubicTo(31.31f, 180.89f, 31.28f, 187.00f, 34.13f, 191.96f);
+        p.cubicTo(36.99f, 196.93f, 42.27f, 200.00f, 48.00f, 200.00f);
+        p.lineTo(88.81f, 200.00f);
+        p.cubicTo(92.62f, 218.62f, 109.00f, 231.99f, 128.00f, 231.99f);
+        p.cubicTo(147.00f, 231.99f, 163.38f, 218.62f, 167.19f, 200.00f);
+        p.lineTo(208.00f, 200.00f);
+        p.cubicTo(213.72f, 199.99f, 219.01f, 196.93f, 221.86f, 191.96f);
+        p.cubicTo(224.71f, 186.99f, 224.68f, 180.89f, 221.80f, 175.94f);
+        p.close();
+        p.moveTo(128.00f, 216.00f);
+        p.cubicTo(117.83f, 216.00f, 108.77f, 209.59f, 105.38f, 200.00f);
+        p.lineTo(150.62f, 200.00f);
+        p.cubicTo(147.23f, 209.59f, 138.17f, 216.00f, 128.00f, 216.00f);
+        p.close();
+        p.moveTo(48.00f, 184.00f);
+        p.cubicTo(55.70f, 170.76f, 64.00f, 140.08f, 64.00f, 104.00f);
+        p.cubicTo(64.00f, 68.65f, 92.65f, 40.00f, 128.00f, 40.00f);
+        p.cubicTo(163.35f, 40.00f, 192.00f, 68.65f, 192.00f, 104.00f);
+        p.cubicTo(192.00f, 140.05f, 200.28f, 170.73f, 208.00f, 184.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_plus() {
+        Path p = new Path();
+        p.moveTo(224.00f, 128.00f);
+        p.cubicTo(224.00f, 132.42f, 220.42f, 136.00f, 216.00f, 136.00f);
+        p.lineTo(136.00f, 136.00f);
+        p.lineTo(136.00f, 216.00f);
+        p.cubicTo(136.00f, 220.42f, 132.42f, 224.00f, 128.00f, 224.00f);
+        p.cubicTo(123.58f, 224.00f, 120.00f, 220.42f, 120.00f, 216.00f);
+        p.lineTo(120.00f, 136.00f);
+        p.lineTo(40.00f, 136.00f);
+        p.cubicTo(35.58f, 136.00f, 32.00f, 132.42f, 32.00f, 128.00f);
+        p.cubicTo(32.00f, 123.58f, 35.58f, 120.00f, 40.00f, 120.00f);
+        p.lineTo(120.00f, 120.00f);
+        p.lineTo(120.00f, 40.00f);
+        p.cubicTo(120.00f, 35.58f, 123.58f, 32.00f, 128.00f, 32.00f);
+        p.cubicTo(132.42f, 32.00f, 136.00f, 35.58f, 136.00f, 40.00f);
+        p.lineTo(136.00f, 120.00f);
+        p.lineTo(216.00f, 120.00f);
+        p.cubicTo(220.42f, 120.00f, 224.00f, 123.58f, 224.00f, 128.00f);
+        p.close();
+        return p;
+    }
+
+    private Path phos_profile() {
+        Path p = new Path();
+        p.moveTo(128.00f, 24.00f);
+        p.cubicTo(70.56f, 24.00f, 24.00f, 70.56f, 24.00f, 128.00f);
+        p.cubicTo(24.00f, 185.44f, 70.56f, 232.00f, 128.00f, 232.00f);
+        p.cubicTo(185.44f, 232.00f, 232.00f, 185.44f, 232.00f, 128.00f);
+        p.cubicTo(231.94f, 70.59f, 185.41f, 24.06f, 128.00f, 24.00f);
+        p.close();
+        p.moveTo(74.08f, 197.50f);
+        p.cubicTo(85.84f, 179.11f, 106.17f, 167.98f, 128.00f, 167.98f);
+        p.cubicTo(149.83f, 167.98f, 170.16f, 179.11f, 181.92f, 197.50f);
+        p.cubicTo(150.20f, 222.17f, 105.80f, 222.17f, 74.08f, 197.50f);
+        p.close();
+        p.moveTo(96.00f, 120.00f);
+        p.cubicTo(96.00f, 102.33f, 110.33f, 88.00f, 128.00f, 88.00f);
+        p.cubicTo(145.67f, 88.00f, 160.00f, 102.33f, 160.00f, 120.00f);
+        p.cubicTo(160.00f, 137.67f, 145.67f, 152.00f, 128.00f, 152.00f);
+        p.cubicTo(110.33f, 152.00f, 96.00f, 137.67f, 96.00f, 120.00f);
+        p.close();
+        p.moveTo(193.76f, 186.41f);
+        p.cubicTo(184.84f, 173.48f, 172.29f, 163.48f, 157.70f, 157.66f);
+        p.cubicTo(173.77f, 145.01f, 180.05f, 123.56f, 173.35f, 104.24f);
+        p.cubicTo(166.66f, 84.91f, 148.45f, 71.95f, 128.00f, 71.95f);
+        p.cubicTo(107.55f, 71.95f, 89.34f, 84.91f, 82.65f, 104.24f);
+        p.cubicTo(75.95f, 123.56f, 82.23f, 145.01f, 98.30f, 157.66f);
+        p.cubicTo(83.71f, 163.48f, 71.16f, 173.48f, 62.24f, 186.41f);
+        p.cubicTo(30.83f, 151.09f, 32.93f, 97.27f, 67.00f, 64.50f);
+        p.cubicTo(101.07f, 31.74f, 154.93f, 31.74f, 189.00f, 64.50f);
+        p.cubicTo(223.07f, 97.27f, 225.17f, 151.09f, 193.76f, 186.41f);
+        p.close();
+        return p;
+    }
+
     private Path phos_phone2() {
         Path p = new Path();
         p.moveTo(222.37f, 158.46f);
@@ -3130,14 +3323,14 @@ public class MaskService extends AccessibilityService {
                         cell.centerX() + pw, cell.centerY() + ph, ph, ph, pill);
             }
             iconColor = active ? 0xFFFFFFFF : 0xFFE4E6EB;
-            if (i == 1) drawHome(c, cell, active);
-            else if (i == 2) drawAsk(c, cell);
-            else if (i == 3) {
-                if (prefs.getBoolean("fo3", true)) drawBookmark(c, cell); else drawPlus(c, cell);
-            } else if (i == 4) drawBell(c, cell);
-            else {
-                if (prefs.getBoolean("fo5", true)) drawMessenger(c, cell); else drawProfile(c, cell);
-            }
+            int taille = prefs.getInt("bar_icon", 25);
+            Path ic;
+            if (i == 1) ic = phos_home();
+            else if (i == 2) ic = phos_ask();
+            else if (i == 3) ic = prefs.getBoolean("fo3", true) ? phos_bookmark() : phos_plus();
+            else if (i == 4) ic = phos_bell();
+            else ic = prefs.getBoolean("fo5", true) ? phos_messenger() : phos_profile();
+            fillIcon(c, cell, ic, taille);
             iconColor = 0xFFFFFFFF;
         }
     }

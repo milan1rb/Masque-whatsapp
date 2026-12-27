@@ -10,6 +10,7 @@ import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -18,12 +19,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Les réglages de Meta Masque : Facebook et Forum, rien d'autre. */
+/** Les réglages de Meta Masque : l'essentiel à l'écran, le reste replié. */
 public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private TextView status, forumInfo;
-    private LinearLayout root, cur;
+    private LinearLayout root, cur, avance;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,31 +44,70 @@ public class MainActivity extends Activity {
         status.setTextSize(17);
         status.setPadding(0, 0, 0, dp(8));
         root.addView(status);
-        button("Ouvrir les réglages d'accessibilité",
+        button("Activer dans l'accessibilité",
                 v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         // ---------- Facebook ----------
         title("Facebook");
-        help("Barre du bas : les boutons cochés sont masqués et bloqués en permanence.");
+        help("Les cases cochées sont masquées et bloquées dans la barre du bas.");
         check("fb_enabled", "Activer sur Facebook", true);
-        check("fb1", "1 · Accueil", true);
-        check("fb2", "2 · Vidéos", true);
-        check("fb3", "3 · Amis", true);
-        check("fb4", "4 · Groupes", false);
-        check("fb5", "5 · Notifications", false);
-        check("fb6", "6 · Profil / menu", true);
-        hex("fbcolor", MaskService.DEFAULT_COLOR_FB, "Couleur des caches sur Facebook");
-        button("Personnaliser les blocs dans Facebook",
-                v -> openApp("com.facebook.katana", "adjust"));
-        check("fbsaved", "Page Enregistrements : flèche masquée, raccourci Forum en haut à droite", true);
-        hex("fbsvcolor", "#242526", "Couleur de la barre du haut des Enregistrements");
+        check("fb1", "Accueil", true);
+        check("fb2", "Vidéos", true);
+        check("fb3", "Amis", true);
+        check("fb4", "Groupes", false);
+        check("fb5", "Notifications", false);
+        check("fb6", "Profil et menu", true);
+        check("fbsaved", "Page Enregistrements : flèche cachée, raccourci Forum à droite", true);
 
-        title("Macro Facebook");
-        help("À l'ouverture de Facebook, appuyer automatiquement sur une des 6 cases.");
-        final String[] names = {"Aucune", "1 · Accueil", "2 · Vidéos", "3 · Amis",
-                "4 · Groupes", "5 · Notifications", "6 · Profil / menu"};
+        // ---------- Forum ----------
+        title("Forum");
+        help("Barre du bas à cinq cases. La troisième ouvre tes Enregistrements Facebook, "
+                + "la cinquième ouvre Messenger.");
+        check("fo_enabled", "Activer sur Forum", true);
+        check("fo1", "Accueil", false);
+        check("fo2", "Demander à l'IA", false);
+        check("fo3", "Créer → devient Enregistrements", true);
+        check("fo4", "Notifications", false);
+        check("fo5", "Profil → devient Messenger", true);
+        forumInfo = new TextView(this);
+        forumInfo.setTextSize(13);
+        forumInfo.setPadding(0, dp(8), 0, dp(4));
+        cur.addView(forumInfo);
+        button("Détecter l'application Forum", v -> {
+            prefs.edit().putBoolean("forum_detect", true).apply();
+            toast("Ouvre maintenant l'application Forum");
+        });
+
+        // ---------- Avancé ----------
+        CheckBox plus = new CheckBox(this);
+        plus.setText("Afficher les réglages avancés");
+        cur.addView(plus);
+        avance = new LinearLayout(this);
+        avance.setOrientation(LinearLayout.VERTICAL);
+        avance.setVisibility(View.GONE);
+        cur.addView(avance);
+        plus.setOnCheckedChangeListener((v, on) ->
+                avance.setVisibility(on ? View.VISIBLE : View.GONE));
+        cur = avance;
+
+        title("Position des caches");
+        help("Ouvre l'application en mode réglage : tu déplaces chaque bloc au doigt.");
+        button("Placer les blocs dans Facebook",
+                v -> openApp("com.facebook.katana", "adjust"));
+        button("Placer les blocs dans Forum", v -> {
+            String fp = prefs.getString("forum_pkg", "");
+            openApp(fp.isEmpty() ? "com.facebook.ember" : fp, "adjust");
+        });
+        button("Redétecter la position des boutons de Facebook", v -> {
+            prefs.edit().putBoolean("fb_reset", true).apply();
+            toast("Positions redétectées à la prochaine ouverture de Facebook");
+        });
+
+        title("Ouverture automatique");
+        final String[] names = {"Aucune", "Accueil", "Vidéos", "Amis",
+                "Groupes", "Notifications", "Profil et menu"};
         Button macro = new Button(this);
-        Runnable label = () -> macro.setText("Ouvrir au lancement : "
+        Runnable label = () -> macro.setText("Facebook s'ouvre sur : "
                 + names[prefs.getInt("fb_macro", 0)]);
         label.run();
         macro.setOnClickListener(v -> {
@@ -76,33 +116,13 @@ public class MainActivity extends Activity {
             label.run();
         });
         cur.addView(macro);
-        button("Redétecter la position des boutons", v -> {
-            prefs.edit().putBoolean("fb_reset", true).apply();
-            toast("Positions redétectées à la prochaine ouverture de Facebook");
-        });
 
-        // ---------- Forum ----------
-        title("Forum");
-        help("Barre du bas à 5 cases. La 3e ouvre tes Enregistrements Facebook, "
-                + "la 5e ouvre Messenger.");
-        check("fo_enabled", "Activer sur Forum", true);
-        check("fo_fakebar", "Fausse barre toujours visible (ne disparaît plus au défilement)", true);
-        check("fo1", "1 · Accueil", false);
-        check("fo2", "2 · Demander (IA)", false);
-        check("fo3", "3 · Créer → remplacé par Enregistrements", true);
-        check("fo4", "4 · Notifications", false);
-        check("fo5", "5 · Profil → remplacé par Messenger", true);
-        hex("focolor", MaskService.DEFAULT_COLOR_FO, "Couleur de la barre de Forum");
-        button("Personnaliser les blocs dans Forum", v -> {
-            String fp = prefs.getString("forum_pkg", "");
-            openApp(fp.isEmpty() ? "com.facebook.ember" : fp, "adjust");
-        });
-
-        help("Si le bouton Enregistrements ouvre Facebook sans aller sur la bonne page, "
-                + "change de méthode et teste.");
+        title("Bouton Enregistrements");
+        help("Si ce bouton ouvre Facebook sans aller sur la bonne page, change de méthode "
+                + "et teste.");
         Button method = new Button(this);
-        Runnable mLabel = () -> method.setText("Méthode Enregistrements : "
-                + (prefs.getInt("saved_method", 1) + 1) + " / " + MaskService.SAVED_URIS.length);
+        Runnable mLabel = () -> method.setText("Méthode "
+                + (prefs.getInt("saved_method", 1) + 1) + " sur " + MaskService.SAVED_URIS.length);
         mLabel.run();
         method.setOnClickListener(v -> {
             prefs.edit().putInt("saved_method",
@@ -114,24 +134,20 @@ public class MainActivity extends Activity {
             if (MaskService.instance != null) MaskService.instance.openSaved();
             else toast("Active d'abord le service");
         });
-        forumInfo = new TextView(this);
-        forumInfo.setTextSize(13);
-        forumInfo.setPadding(0, dp(8), 0, 0);
-        cur.addView(forumInfo);
-        button("Détecter l'application Forum", v -> {
-            prefs.edit().putBoolean("forum_detect", true).apply();
-            toast("Ouvre maintenant l'application Forum");
-        });
 
-        // ---------- Apparence ----------
         title("Apparence");
-        number("meta_icon", 24, 14, 40, "Taille des icônes Facebook et Forum (dp)");
-        help("L'écran de passage noir s'affiche à l'ouverture de Facebook et de Forum, "
-                + "le temps que les caches se posent.");
-        check("cover_on", "Écran de passage", true);
+        check("fo_fakebar", "Barre de Forum toujours visible, même au défilement", true);
+        number("bar_icon", 25, 14, 40, "Taille des icônes de la barre (dp)");
+        number("meta_icon", 24, 14, 40, "Taille des autres icônes (dp)");
+        hex("fbcolor", MaskService.DEFAULT_COLOR_FB, "Couleur des caches de Facebook");
+        hex("fbsvcolor", "#242526", "Couleur de la barre des Enregistrements");
+        hex("focolor", MaskService.DEFAULT_COLOR_FO, "Couleur de la barre de Forum");
+
+        title("Écran de passage");
+        help("L'écran noir à l'ouverture, le temps que les caches se posent.");
         number("cover_fade", 150, 0, 600, "Fondu (ms)");
         number("cover_max", 1500, 300, 5000, "Durée maximale (ms)");
-        number("cover_icon", 44, 20, 90, "Taille de l'icône de l'écran (dp)");
+        number("cover_icon", 44, 20, 90, "Taille de l'icône (dp)");
     }
 
     @Override
@@ -146,7 +162,8 @@ public class MainActivity extends Activity {
                 : "Service inactif — active « Meta Masque » dans l'accessibilité");
         if (forumInfo != null) {
             String fp = prefs.getString("forum_pkg", "");
-            forumInfo.setText(fp.isEmpty() ? "Application Forum : pas encore détectée"
+            forumInfo.setText(fp.isEmpty()
+                    ? "Application Forum : pas encore détectée"
                     : "Application Forum : " + fp);
         }
     }
@@ -173,13 +190,15 @@ public class MainActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(13);
+        t.setAlpha(0.75f);
         t.setPadding(0, 0, 0, dp(6));
         cur.addView(t);
     }
 
-    private void button(String text, android.view.View.OnClickListener l) {
+    private void button(String text, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
+        b.setAllCaps(false);
         b.setOnClickListener(l);
         cur.addView(b);
     }
