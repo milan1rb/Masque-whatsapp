@@ -43,8 +43,69 @@ public class MainActivity extends Activity {
     private EditText etiquette;
     private boolean toutesApps = false;
 
-    private static final String[] ICONES = {"liste", "étoile", "film", "journal",
-            "marque-page", "globe", "dossier", "bulle"};
+    /** Une icône de la banque, dessinée telle qu'elle apparaîtra dans la barre. */
+    private class IconeVue extends View {
+        int index;
+        boolean choisie;
+        IconeVue(android.content.Context c) { super(c); }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            if (choisie) {
+                android.graphics.Paint f = new android.graphics.Paint(
+                        android.graphics.Paint.ANTI_ALIAS_FLAG);
+                f.setColor(0xFF2F313D);
+                c.drawRoundRect(new android.graphics.RectF(0, 0, getWidth(), getHeight()),
+                        dp(10), dp(10), f);
+            }
+            android.graphics.Path p = Icones.get(index);
+            float s = Math.min(getWidth(), getHeight()) * 0.62f / 256f;
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(s, s);
+            m.postTranslate(getWidth() / 2f - 128 * s, getHeight() / 2f - 128 * s);
+            p.transform(m);
+            android.graphics.Paint paint = new android.graphics.Paint(
+                    android.graphics.Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(choisie ? 0xFFFFFFFF : 0xFF9BA1AC);
+            c.drawPath(p, paint);
+        }
+    }
+
+    /** La grille : on touche une icône, elle est prise. */
+    private void grilleIcones(int n, IconeVue apercu) {
+        int courant = prefs.getInt("icone" + n, n - 1);
+        android.widget.GridLayout g = new android.widget.GridLayout(this);
+        g.setColumnCount(6);
+        int pad = dp(10);
+        g.setPadding(pad, pad, pad, pad);
+        final android.app.AlertDialog[] boite = new android.app.AlertDialog[1];
+        for (int i = 0; i < Icones.nombre(); i++) {
+            final int idx = i;
+            IconeVue v = new IconeVue(this);
+            v.index = i;
+            v.choisie = i == courant;
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
+            lp.width = dp(48);
+            lp.height = dp(48);
+            lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+            v.setLayoutParams(lp);
+            v.setOnClickListener(x -> {
+                prefs.edit().putInt("icone" + n, idx).apply();
+                apercu.index = idx;
+                apercu.invalidate();
+                if (boite[0] != null) boite[0].dismiss();
+            });
+            g.addView(v);
+        }
+        ScrollView sc = new ScrollView(this);
+        sc.addView(g);
+        boite[0] = new android.app.AlertDialog.Builder(this)
+                .setTitle("Icône de la case " + n)
+                .setView(sc)
+                .setNegativeButton("Annuler", null)
+                .create();
+        boite[0].show();
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -83,17 +144,18 @@ public class MainActivity extends Activity {
             final int n = i;
             text("case" + i, "", "Case " + i + " · nom de la liste");
             text("emoji" + i, "", "Case " + i + " · ton icône : un emoji, une lettre…");
-            Button bouton = new Button(this);
-            bouton.setAllCaps(false);
-            Runnable maj = () -> bouton.setText("Case " + n + " · icône dessinée : "
-                    + ICONES[prefs.getInt("icone" + n, n - 1)]);
-            maj.run();
-            bouton.setOnClickListener(v -> {
-                prefs.edit().putInt("icone" + n,
-                        (prefs.getInt("icone" + n, n - 1) + 1) % ICONES.length).apply();
-                maj.run();
-            });
-            cur.addView(bouton);
+            LinearLayout ligne = new LinearLayout(this);
+            ligne.setOrientation(LinearLayout.HORIZONTAL);
+            ligne.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            IconeVue apercu = new IconeVue(this);
+            apercu.index = prefs.getInt("icone" + n, n - 1);
+            ligne.addView(apercu, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            Button choisir = new Button(this);
+            choisir.setAllCaps(false);
+            choisir.setText("Choisir l'icône de la case " + n);
+            choisir.setOnClickListener(v -> grilleIcones(n, apercu));
+            ligne.addView(choisir);
+            cur.addView(ligne);
         }
         help("Si tu écris un emoji, c'est lui qui s'affiche. Sinon, l'icône dessinée "
                 + "du bouton juste en dessous est utilisée.");
