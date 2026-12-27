@@ -250,6 +250,14 @@ public class MainActivity extends Activity {
         hex("pont_col", "#4A6FA5", "Couleur de la pastille");
 
         cur = pageAutres;
+        title("Facebook et Forum");
+        help("Ces deux masques reprennent maintenant les codes du reste : les icônes sont "
+                + "celles de Phosphor, comme la barre du bas, et l'écran de passage noir "
+                + "s'affiche à l'ouverture, le temps que les caches se posent. Les durées "
+                + "de cet écran se règlent dans la section Barre.");
+        number("meta_icon", 24, 14, 40, "Taille des icônes Facebook et Forum (dp)");
+
+        cur = pageAutres;
         title("Kiwi Browser");
         help("Dans un groupe d'onglets, le « + » en bas à droite ouvre une page d'accueil : "
                 + "il appuie sur le bouton Accueil en haut à gauche.");
