@@ -43,6 +43,9 @@ public class MainActivity extends Activity {
     private EditText etiquette;
     private boolean toutesApps = false;
 
+    private static final String[] ICONES = {"liste", "étoile", "film", "journal",
+            "marque-page", "globe", "dossier", "bulle"};
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -77,10 +80,23 @@ public class MainActivity extends Activity {
                 + "Le bas de la barre reste traversant, tu gardes tes traits de navigation.");
         check("barre_on", "Afficher la barre du bas", true);
         for (int i = 1; i <= 5; i++) {
+            final int n = i;
             text("case" + i, "", "Case " + i + " · nom de la liste");
-            number("icone" + i, i - 1, 0, 7, "Case " + i + " · icône : 0 liste, 1 étoile, "
-                    + "2 film, 3 journal, 4 marque-page, 5 globe, 6 dossier, 7 bulle");
+            text("emoji" + i, "", "Case " + i + " · ton icône : un emoji, une lettre…");
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            Runnable maj = () -> b.setText("Case " + n + " · icône dessinée : "
+                    + ICONES[prefs.getInt("icone" + n, n - 1)]);
+            maj.run();
+            b.setOnClickListener(v -> {
+                prefs.edit().putInt("icone" + n,
+                        (prefs.getInt("icone" + n, n - 1) + 1) % ICONES.length).apply();
+                maj.run();
+            });
+            cur.addView(b);
         }
+        help("Si tu écris un emoji, c'est lui qui s'affiche. Sinon, l'icône dessinée "
+                + "du bouton juste en dessous est utilisée.");
 
         title("Raccourcis vers une liste");
         help("Un appui sur le raccourci ouvre Feeder directement sur la liste voulue, "
@@ -172,6 +188,7 @@ public class MainActivity extends Activity {
         text("bbar_sel", "#2F313D", "Couleur de la pastille");
         text("bbar_actif", "#FFFFFF", "Icône de la liste ouverte");
         text("bbar_inactif", "#9BA1AC", "Icônes des autres");
+        check("voile_tab", "Écran de passage à chaque changement de liste", true);
 
         title("Diagnostic");
         journal = new TextView(this);

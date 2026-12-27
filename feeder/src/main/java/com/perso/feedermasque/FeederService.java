@@ -378,10 +378,12 @@ public class FeederService extends AccessibilityService {
             String[] noms = cases(prefs);
             java.util.List<String> actifs = new ArrayList<>();
             java.util.List<Integer> icones = new ArrayList<>();
+            java.util.List<String> textes = new ArrayList<>();
             for (int i = 0; i < 5; i++) {
                 if (noms[i].isEmpty()) continue;
                 actifs.add(noms[i]);
                 icones.add(prefs.getInt("icone" + (i + 1), i));
+                textes.add(prefs.getString("emoji" + (i + 1), "").trim());
             }
             if (actifs.isEmpty()) return;
             c.drawColor(couleur(prefs, "bbar_col", "#15161A"));
@@ -400,9 +402,21 @@ public class FeederService extends AccessibilityService {
                 }
                 iconColor = ici ? couleur(prefs, "bbar_actif", "#FFFFFF")
                         : couleur(prefs, "bbar_inactif", "#9BA1AC");
-                fillIcon(c, cell, icone(icones.get(i)), taille);
+                String libre = textes.get(i);
+                if (!libre.isEmpty()) dessineTexte(c, cell, libre, taille);
+                else fillIcon(c, cell, icone(icones.get(i)), taille);
             }
         }
+    }
+
+    /** Une icône écrite à la main : emoji, lettre, ce que tu veux. */
+    private void dessineTexte(Canvas c, Rect g, String t, int tailleDp) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(iconColor);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(dp(tailleDp) * 0.95f);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        c.drawText(t, g.centerX(), g.centerY() - (fm.ascent + fm.descent) / 2f, p);
     }
 
     private int iconColor = 0xFFFFFFFF;
@@ -961,9 +975,15 @@ public class FeederService extends AccessibilityService {
             if (n.r.left > screenW * 0.5f) continue;
             if (n.r.width() < dp(30)) continue;
             if (!n.brut.equals(listeCourante)) {
+                boolean premier = listeCourante.isEmpty();
                 listeCourante = n.brut;
                 View v = masks.get("bbar");
                 if (v != null) v.invalidate();
+                SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                if (!premier && voile == null && prefs.getBoolean("voile_tab", true)
+                        && prefs.getBoolean("voile_on", true)) {
+                    poserVoile();
+                }
             }
             return;
         }
