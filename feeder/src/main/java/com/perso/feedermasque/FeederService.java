@@ -187,7 +187,7 @@ public class FeederService extends AccessibilityService {
         }
         appliquer(voulus);
         String etat = voulus.keySet().toString();
-        peutLeverVoile(etat);
+        peutLeverVoile(etat, tiroir);
         if (!etat.equals(dernierEtat)) {
             dernierEtat = etat;
             log("Caches : " + (voulus.isEmpty() ? "aucun" : etat));
@@ -369,8 +369,10 @@ public class FeederService extends AccessibilityService {
     }
 
     /** Le voile se lève quand les caches sont posés et ne bougent plus. */
-    private void peutLeverVoile(String etat) {
+    private void peutLeverVoile(String etat, boolean tiroir) {
         if (voile == null) return;
+        // pendant que la macro ouvre le menu, le voile cache la manœuvre
+        if (cible != null || tiroir) { etatStable = null; passesStables = 0; return; }
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (SystemClock.uptimeMillis() - voileAt < prefs.getInt("voile_min", 350)) return;
         if (etat.equals(etatStable)) passesStables++;
