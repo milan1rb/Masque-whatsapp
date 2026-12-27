@@ -116,6 +116,10 @@ public class MainActivity extends Activity {
             startActivity(i);
         });
         check("lien_direct", "Passer par le lien direct de Feeder", true);
+        number("lien_forme", 0, 0, 2, "Forme du lien : 0 = id -10 + tag, 1 = tag seul, 2 = id 0 + tag");
+        help("Si la liste s'ouvre au bon nom mais vide, c'est cette forme qu'il faut changer. "
+                + "Essaie 0, puis 1, puis 2, avec « Essayer tout de suite » entre chaque — "
+                + "inutile de recréer le raccourci, il lit ce réglage à chaque appui.");
         help("Feeder sait ouvrir une liste par une simple adresse, sans que rien n'ait besoin "
                 + "d'appuyer sur son menu. C'est instantané et sans surprise. Décoche cette "
                 + "case pour revenir à l'ancienne méthode, qui ouvre le menu et appuie sur la "
