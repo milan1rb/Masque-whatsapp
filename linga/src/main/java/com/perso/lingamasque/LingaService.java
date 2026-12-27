@@ -39,24 +39,15 @@ public class LingaService extends AccessibilityService {
     static volatile LingaService live = null;
     private static final java.util.ArrayDeque<String> JOURNAL = new java.util.ArrayDeque<>();
 
-    /** Le nom de l'onglet à ouvrir, en français comme en anglais. */
-    private static final String[] LIVRES = {"livres", "books", "bibliothèque", "library"};
-    /** Le repère à amener en haut de l'écran. */
-    private static final String[] REPERE = {"mes livres", "my books"};
-
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
+    private boolean dedans = false;
     private final Map<String, View> masks = new LinkedHashMap<>();
     private int screenW, screenH;
     private long lastScan = 0;
     private String dernierEtat = "";
     private String vuDevant = "";
 
-    // --- macro d'arrivée ---
-    private boolean dedans = false;
-    private int etape = 0;              // 0 rien, 1 ouvrir l'onglet, 2 faire défiler
-    private int essais = 0;
-    private long dernierGeste = 0;
 
     // --- voile ---
     private View voile = null;
@@ -106,25 +97,21 @@ public class LingaService extends AccessibilityService {
             ici = r != null && pkg.equals(String.valueOf(r.getPackageName()));
         }
         if (!ici) {
-            if (dedans) { dedans = false; etape = 0; }
+            dedans = false;
             clearMasks();
             return;
         }
 
         if (!dedans) {
             dedans = true;
-            etape = prefs.getBoolean("macro_on", true) ? 1 : 0;
-            essais = 0;
             if (prefs.getBoolean("voile_on", true)) poserVoile();
-            log("Linga ouverte" + (etape == 1 ? ", macro lancée" : ""));
+            log("Linga ouverte");
         }
 
         long now = SystemClock.uptimeMillis();
         if (now - lastScan < 150) return;
         lastScan = now;
 
-        List<Node> all = allNodes();
-        macro(prefs, all, now);
         poserCaches(prefs);
     }
 
@@ -134,7 +121,16 @@ public class LingaService extends AccessibilityService {
         Map<String, Rect> voulus = new LinkedHashMap<>();
         if (prefs.getBoolean("bas_on", true)) {
             int h = dp(prefs.getInt("bas_h", 72));
-            if (h > 0) voulus.put("bas", new Rect(0, screenH - h, screenW, screenH));
+            int nav = navPx(prefs);
+            if (h > nav) {
+                // la partie haute avale les appuis : c'est elle qui neutralise la barre de Linga
+                voulus.put("bas", new Rect(0, screenH - h, screenW, screenH - nav));
+            }
+            if (nav > 0) {
+                // la bande du bas n'est que peinte : les traits de navigation du téléphone
+                // restent utilisables, exactement comme dans WaMasque
+                voulus.put("basnav", new Rect(0, screenH - nav, screenW, screenH));
+            }
         }
         appliquer(prefs, voulus);
         String etat = voulus.keySet().toString();
@@ -145,9 +141,16 @@ public class LingaService extends AccessibilityService {
         peutLeverVoile(etat);
     }
 
+    /** La hauteur des traits de navigation : celle du système, ou la tienne. */
+    private int navPx(SharedPreferences prefs) {
+        int manuel = prefs.getInt("nav_h", 0);
+        if (manuel > 0) return dp(manuel);
+        int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : dp(24);
+    }
+
     private void appliquer(SharedPreferences prefs, Map<String, Rect> voulus) {
         int col = couleur(prefs, "bas_col", "#FFFFFF");
-        boolean bloque = prefs.getBoolean("bas_bloque", true);
         for (java.util.Iterator<Map.Entry<String, View>> it = masks.entrySet().iterator();
              it.hasNext(); ) {
             Map.Entry<String, View> e = it.next();
@@ -161,6 +164,7 @@ public class LingaService extends AccessibilityService {
             int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+            boolean bloque = e.getKey().equals("bas") && prefs.getBoolean("bas_bloque", true);
             if (!bloque) flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     r.width(), r.height(), r.left, r.top,
@@ -172,7 +176,7 @@ public class LingaService extends AccessibilityService {
                 if (v == null) {
                     v = new View(this);
                     v.setBackgroundColor(col);
-                    v.setOnTouchListener((vv, ev) -> true);
+                    if (bloque) v.setOnTouchListener((vv, ev) -> true);
                     wm.addView(v, lp);
                     masks.put(e.getKey(), v);
                 } else {
@@ -195,69 +199,6 @@ public class LingaService extends AccessibilityService {
     private int couleur(SharedPreferences prefs, String cle, String defaut) {
         try { return Color.parseColor(prefs.getString(cle, defaut).trim()); }
         catch (Exception e) { return Color.WHITE; }
-    }
-
-    // ---------- la macro d'arrivée ----------
-
-    /** Ouvre l'onglet Livres, puis fait défiler jusqu'à « Mes livres ». */
-    private void macro(SharedPreferences prefs, List<Node> all, long now) {
-        if (etape == 0) return;
-        if (now - dernierGeste < prefs.getInt("pause", 420)) return;
-        if (++essais > prefs.getInt("essais", 14)) {
-            log("Macro abandonnée après " + (essais - 1) + " tentatives");
-            etape = 0;
-            return;
-        }
-        dernierGeste = now;
-
-        if (etape == 1) {
-            // l'onglet Livres est en bas de l'écran, sous le cache : on l'actionne par le nœud
-            for (Node n : all) {
-                if (!estUn(n.label, LIVRES)) continue;
-                if (n.r.centerY() < screenH * 0.80f) continue;
-                if (click(n.node)) {
-                    log("Onglet Livres ouvert");
-                    etape = 2;
-                    essais = 0;
-                    return;
-                }
-            }
-            // déjà dessus ? si le repère est là, on passe à la suite
-            if (trouve(all, REPERE) != null) { etape = 2; essais = 0; }
-            return;
-        }
-
-        // étape 2 : amener « Mes livres » en haut
-        Node repere = trouve(all, REPERE);
-        if (repere == null) { glisser(prefs); return; }
-        int cible = (int) (screenH * prefs.getInt("haut", 22) / 100f);
-        if (repere.r.top <= cible) {
-            log("Page placée sur « Mes livres »");
-            etape = 0;
-            return;
-        }
-        glisser(prefs);
-    }
-
-    private Node trouve(List<Node> all, String[] mots) {
-        for (Node n : all) {
-            if (contientUn(n.label, mots)) return n;
-        }
-        return null;
-    }
-
-    private void glisser(SharedPreferences prefs) {
-        float x = screenW / 2f;
-        float y1 = screenH * prefs.getInt("depart", 72) / 100f;
-        float y2 = screenH * prefs.getInt("arrivee", 32) / 100f;
-        Path p = new Path();
-        p.moveTo(x, y1);
-        p.lineTo(x, y2);
-        try {
-            dispatchGesture(new GestureDescription.Builder().addStroke(
-                    new GestureDescription.StrokeDescription(p, 0,
-                            prefs.getInt("duree", 240))).build(), null, null);
-        } catch (Exception ignored) { }
     }
 
     // ---------- l'écran de passage ----------
@@ -302,11 +243,10 @@ public class LingaService extends AccessibilityService {
         }
     }
 
-    /** Le voile attend que la macro ait fini et que les caches ne bougent plus. */
+    /** Le voile se lève quand le cache est posé et ne bouge plus. */
     private void peutLeverVoile(String etat) {
         if (voile == null) return;
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (etape != 0) { etatStable = null; passesStables = 0; return; }
         if (SystemClock.uptimeMillis() - voileAt < prefs.getInt("voile_min", 500)) return;
         if (etat.equals(etatStable)) passesStables++;
         else { etatStable = etat; passesStables = 1; }
@@ -387,7 +327,7 @@ public class LingaService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), depth + 1, out);
     }
 
-    /** Ce que le service lit à l'écran, pour régler la macro. */
+    /** Ce que le service lit à l'écran, pour le diagnostic. */
     String vuALEcran() {
         StringBuilder b = new StringBuilder();
         for (Node n : allNodes()) {

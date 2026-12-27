@@ -57,7 +57,6 @@ public class MainActivity extends Activity {
         title("Ce que fait le masque");
         check("voile_on", "Écran d'arrivée avec l'icône", true);
         check("bas_on", "Cacher la barre du bas", true);
-        check("macro_on", "Ouvrir sur les livres et descendre à « Mes livres »", true);
         number("bas_h", 72, 20, 200, "Hauteur du cache du bas (dp)");
 
         title("Application surveillée");
@@ -84,16 +83,10 @@ public class MainActivity extends Activity {
         title("Cache du bas");
         text("bas_col", "#FFFFFF", "Couleur");
         check("bas_bloque", "Le cache avale les appuis", true);
-
-        title("Arrivée sur les livres");
-        help("Le masque appuie sur l'onglet Livres, puis fait glisser la page jusqu'à ce que "
-                + "« Mes livres » arrive en haut.");
-        number("haut", 22, 5, 60, "Hauteur visée pour « Mes livres » (% de l'écran)");
-        number("depart", 72, 40, 95, "Le doigt part d'ici (% de l'écran)");
-        number("arrivee", 32, 5, 70, "et s'arrête là (% de l'écran)");
-        number("duree", 240, 80, 900, "Durée du glissement (ms)");
-        number("pause", 420, 150, 1500, "Attente entre deux gestes (ms)");
-        number("essais", 14, 3, 40, "Tentatives avant d'abandonner");
+        help("Le bas du cache, sur la hauteur des traits de navigation du téléphone, reste "
+                + "toujours traversant : il est peint mais ne bloque rien, donc tu gardes "
+                + "l'accès à Retour, Accueil et Récents.");
+        number("nav_h", 0, 0, 80, "Hauteur laissée cliquable en bas (dp, 0 = automatique)");
 
         title("Écran d'arrivée");
         text("voile_col", "#FFFFFF", "Couleur");
