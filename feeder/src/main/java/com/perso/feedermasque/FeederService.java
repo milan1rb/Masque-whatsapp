@@ -88,6 +88,12 @@ public class FeederService extends AccessibilityService {
         super.onServiceConnected();
         running = true;
         live = this;
+        try {
+            android.content.IntentFilter f = new android.content.IntentFilter();
+            f.addAction(android.content.Intent.ACTION_SCREEN_OFF);
+            f.addAction(android.content.Intent.ACTION_USER_PRESENT);
+            registerReceiver(ecran, f);
+        } catch (Exception ignored) { }
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         DisplayMetrics dm = new DisplayMetrics();
         wm.getDefaultDisplay().getRealMetrics(dm);
@@ -97,13 +103,25 @@ public class FeederService extends AccessibilityService {
     }
 
     @Override
-    public void onInterrupt() { }
+    public void onInterrupt() {
+        abandonner("service interrompu");
+    }
+
+    private final android.content.BroadcastReceiver ecran = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, android.content.Intent i) {
+            abandonner("écran éteint");
+            clearMasks();
+            dedans = false;
+        }
+    };
 
     @Override
     public boolean onUnbind(android.content.Intent i) {
         running = false;
         live = null;
-        retirerVoile(0);
+        try { unregisterReceiver(ecran); } catch (Exception ignored) { }
+        abandonner("service arrêté");
         clearMasks();
         return super.onUnbind(i);
     }
@@ -124,6 +142,7 @@ public class FeederService extends AccessibilityService {
         if (!pkg.equals(String.valueOf(e.getPackageName()))) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
             if (r == null || !pkg.equals(String.valueOf(r.getPackageName()))) {
+                if (dedans || voile != null) abandonner("Feeder n'est plus devant");
                 dedans = false;
                 clearMasks();
                 return;
@@ -514,6 +533,10 @@ public class FeederService extends AccessibilityService {
             wm.addView(f, lp);
             voile = f;
             log("Voile posé");
+            final long marque = voileAt;
+            handler.postDelayed(() -> {
+                if (voile != null && voileAt == marque) abandonner("garde absolu");
+            }, BUTOIR + 1000);
             log("Voile posé");
             // filet de sécurité : il ne doit jamais rester collé
             minuterie(prefs.getInt("voile_max", 5000));
@@ -593,10 +616,26 @@ public class FeederService extends AccessibilityService {
     private void minuterie(int delai) {
         handler.postDelayed(() -> {
             if (voile == null) return;
-            if (cible != null) { minuterie(800); return; }
-            log("Voile levé au temps maximum");
-            retirerVoile(150);
+            long age = SystemClock.uptimeMillis() - voileAt;
+            // la prolongation a une fin : passé ce butoir, le voile s'en va quoi qu'il arrive
+            if (cible != null && age < BUTOIR) { minuterie(800); return; }
+            abandonner(age >= BUTOIR ? "butoir de sécurité" : "temps maximum");
         }, delai);
+    }
+
+    /** Durée au-delà de laquelle aucun voile n'a le droit de rester, quelle qu'en soit la raison. */
+    private static final long BUTOIR = 12000;
+
+    /** Tout arrêter : le voile s'en va et la macro est oubliée. */
+    private void abandonner(String pourquoi) {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (prefs.getLong("cible_at", 0) != 0 || cible != null) {
+            prefs.edit().remove("cible").remove("cible_at").apply();
+            cible = null;
+            essais = 0;
+        }
+        if (voile != null) log("Voile retiré : " + pourquoi);
+        retirerVoile(0);
     }
 
     private void retirerVoile(int fondu) {

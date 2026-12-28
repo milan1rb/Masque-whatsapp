@@ -60,6 +60,12 @@ public class LingaService extends AccessibilityService {
         super.onServiceConnected();
         running = true;
         live = this;
+        try {
+            android.content.IntentFilter f = new android.content.IntentFilter();
+            f.addAction(android.content.Intent.ACTION_SCREEN_OFF);
+            f.addAction(android.content.Intent.ACTION_USER_PRESENT);
+            registerReceiver(ecran, f);
+        } catch (Exception ignored) { }
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         DisplayMetrics dm = new DisplayMetrics();
         wm.getDefaultDisplay().getRealMetrics(dm);
@@ -69,12 +75,25 @@ public class LingaService extends AccessibilityService {
     }
 
     @Override
-    public void onInterrupt() { }
+    public void onInterrupt() {
+        retirerVoile(0);
+    }
+
+    /** Écran éteint : aucun voile ne doit survivre à ça. */
+    private final android.content.BroadcastReceiver ecran = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, android.content.Intent i) {
+            retirerVoile(0);
+            clearMasks();
+            dedans = false;
+        }
+    };
 
     @Override
     public boolean onUnbind(android.content.Intent i) {
         running = false;
         live = null;
+        try { unregisterReceiver(ecran); } catch (Exception ignored) { }
         retirerVoile(0);
         clearMasks();
         return super.onUnbind(i);
@@ -97,6 +116,8 @@ public class LingaService extends AccessibilityService {
             ici = r != null && pkg.equals(String.valueOf(r.getPackageName()));
         }
         if (!ici) {
+            if (voile != null) log("Voile retiré : Linga n'est plus devant");
+            retirerVoile(0);
             dedans = false;
             clearMasks();
             return;
@@ -235,9 +256,17 @@ public class LingaService extends AccessibilityService {
             f.setOnTouchListener((v, e) -> true);
             wm.addView(f, lp);
             voile = f;
+            final long marque = voileAt;
             handler.postDelayed(() -> {
                 if (voile != null) { log("Voile levé au temps maximum"); retirerVoile(200); }
             }, prefs.getInt("voile_max", 4000));
+            // garde absolu : rien ne doit pouvoir rester à l'écran
+            handler.postDelayed(() -> {
+                if (voile != null && voileAt == marque) {
+                    log("Voile retiré par le garde absolu");
+                    retirerVoile(0);
+                }
+            }, 12000);
         } catch (Exception e) {
             voile = null;
         }
