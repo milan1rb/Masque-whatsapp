@@ -72,7 +72,7 @@ public class FeederService extends AccessibilityService {
     private int essais = 0;
     private long dernierGeste = 0;
     private String vuDevant = "";
-    private String devantReel = "";   // la dernière application réellement passée devant          // dernière application vue, pour le journal
+    private long sortiA = 0;          // quand une autre application est passée devant          // dernière application vue, pour le journal
     private String listeCourante = "";     // le titre affiché en haut, donc la liste ouverte
 
     private boolean dedans = false;        // Feeder est-il devant ?
@@ -138,14 +138,23 @@ public class FeederService extends AccessibilityService {
             log((devant.equals(pkg) ? "Feeder devant : " : "Autre application devant : ") + devant);
         }
 
-        // Seul un changement de fenêtre dit qui est vraiment devant : interroger la fenêtre
-        // active renvoie parfois Feeder juste après qu'on l'a quitté, et les caches
-        // clignotaient par-dessus l'application suivante.
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                && !devant.equals("null") && !devant.isEmpty()) {
-            devantReel = devant;
+        // Comme WaMasque : c'est la fenêtre active qui fait foi.
+        boolean ici = pkg.equals(devant);
+        if (!ici) {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            ici = r != null && pkg.equals(String.valueOf(r.getPackageName()));
         }
-        if (!pkg.equals(devantReel)) {
+        // Juste après qu'une autre application est passée devant, la fenêtre active répond
+        // encore Feeder pendant un instant : on laisse ce sursis s'écouler.
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && !pkg.equals(devant) && !devant.equals("null")
+                && !devant.equals(getPackageName())
+                && !devant.contains("inputmethod") && !devant.contains("systemui")) {
+            sortiA = SystemClock.uptimeMillis();
+        }
+        if (ici && SystemClock.uptimeMillis() - sortiA < 500) ici = false;
+
+        if (!ici) {
             if (dedans) abandonner("Feeder n'est plus devant");
             dedans = false;
             clearMasks();

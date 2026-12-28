@@ -47,7 +47,7 @@ public class LingaService extends AccessibilityService {
     private long lastScan = 0;
     private String dernierEtat = "";
     private String vuDevant = "";
-    private String devantReel = "";   // la dernière application réellement passée devant
+    private long sortiA = 0;          // quand une autre application est passée devant
 
 
     @Override
@@ -101,18 +101,22 @@ public class LingaService extends AccessibilityService {
             log((devant.equals(pkg) ? "Linga devant : " : "Autre application devant : ") + devant);
         }
 
-        // Seul un changement de fenêtre dit qui est vraiment devant. En interrogeant la
-        // fenêtre active, on récupérait parfois Linga une fraction de seconde après l'avoir
-        // quittée — et le cache réapparaissait brièvement par-dessus l'application suivante.
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                && !devant.equals("null") && !devant.isEmpty()) {
-            devantReel = devant;
-        }
-        boolean ici = pkg.equals(devantReel);
-        if (ici && e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        // Comme WaMasque : c'est la fenêtre active qui fait foi.
+        boolean ici = pkg.equals(devant);
+        if (!ici) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
-            if (r != null && !pkg.equals(String.valueOf(r.getPackageName()))) ici = false;
+            ici = r != null && pkg.equals(String.valueOf(r.getPackageName()));
         }
+        // Juste après qu'une autre application est passée devant, la fenêtre active répond
+        // encore Linga pendant un instant : on laisse ce sursis s'écouler avant d'y croire.
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && !pkg.equals(devant) && !devant.equals("null")
+                && !devant.equals(getPackageName())
+                && !devant.contains("inputmethod") && !devant.contains("systemui")) {
+            sortiA = SystemClock.uptimeMillis();
+        }
+        if (ici && SystemClock.uptimeMillis() - sortiA < 500) ici = false;
+
         if (!ici) {
             dedans = false;
             clearMasks();
