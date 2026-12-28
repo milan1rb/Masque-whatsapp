@@ -71,7 +71,8 @@ public class FeederService extends AccessibilityService {
     private long cibleAt = 0;           // quand elle a été demandée
     private int essais = 0;
     private long dernierGeste = 0;
-    private String vuDevant = "";          // dernière application vue, pour le journal
+    private String vuDevant = "";
+    private String devantReel = "";   // la dernière application réellement passée devant          // dernière application vue, pour le journal
     private String listeCourante = "";     // le titre affiché en haut, donc la liste ouverte
 
     private boolean dedans = false;        // Feeder est-il devant ?
@@ -137,25 +138,23 @@ public class FeederService extends AccessibilityService {
             log((devant.equals(pkg) ? "Feeder devant : " : "Autre application devant : ") + devant);
         }
 
-        if (!pkg.equals(String.valueOf(e.getPackageName()))) {
-            AccessibilityNodeInfo r = getRootInActiveWindow();
-            if (r == null || !pkg.equals(String.valueOf(r.getPackageName()))) {
-                if (dedans) abandonner("Feeder n'est plus devant");
-                dedans = false;
-                clearMasks();
-                return;
-            }
+        // Seul un changement de fenêtre dit qui est vraiment devant : interroger la fenêtre
+        // active renvoie parfois Feeder juste après qu'on l'a quitté, et les caches
+        // clignotaient par-dessus l'application suivante.
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && !devant.equals("null") && !devant.isEmpty()) {
+            devantReel = devant;
+        }
+        if (!pkg.equals(devantReel)) {
+            if (dedans) abandonner("Feeder n'est plus devant");
+            dedans = false;
+            clearMasks();
+            return;
         }
 
         if (!dedans) {
             dedans = true;
             entreA = SystemClock.uptimeMillis();
-            String premiere = prefs.getString("case1", "").trim();
-            if (prefs.getBoolean("ouvrir_case1", true) && !premiere.isEmpty()) {
-                poserVoile(premiere);
-                demander(this, premiere);
-                log("Ouverture : première case « " + premiere + " »");
-            }
         }
 
         long now = SystemClock.uptimeMillis();
@@ -205,9 +204,7 @@ public class FeederService extends AccessibilityService {
         boolean tiroir = tiroirOuvert(all);
         if (tiroir) {
             noterEtiquettes(prefs, all);
-            refermerTiroir(prefs);
         } else {
-            fermetures = 0;
             titreCourant(all);
             // la manœuvre est finie : le menu est refermé et plus rien n'est en attente
             if (voile != null && cible == null) retirerVoile();
@@ -675,28 +672,6 @@ public class FeederService extends AccessibilityService {
         prefs.edit().putString("etiquettes", b.toString().trim()).apply();
         log("Étiquettes relevées : " + vues.size());
     }
-
-    /**
-     * Le glissement qui ouvre le menu part aussi du milieu de l'écran, où aucune lisière
-     * ne peut l'arrêter. On le laisse donc s'ouvrir, et on le referme aussitôt — sauf
-     * pendant une macro ou un relevé, qui en ont besoin.
-     */
-    private void refermerTiroir(SharedPreferences prefs) {
-        if (!prefs.getBoolean("tiroir_ferme", true)) { fermetures = 0; return; }
-        if (cible != null) { fermetures = 0; return; }
-        if (prefs.getLong("releve_at", 0) != 0) { fermetures = 0; return; }
-        if (SystemClock.uptimeMillis() - fermeA < 900) return;
-        // jamais plus de deux Retour d'affilée : si le menu ne se ferme pas, c'est que
-        // ce n'en était pas un, et il ne faut surtout pas insister
-        if (fermetures >= 2) return;
-        fermeA = SystemClock.uptimeMillis();
-        fermetures++;
-        performGlobalAction(GLOBAL_ACTION_BACK);
-        log("Menu refermé");
-    }
-
-    private long fermeA = 0;
-    private int fermetures = 0;
 
     /** Le titre de la barre du haut dit quelle liste est ouverte. */
     private void titreCourant(List<Node> all) {

@@ -140,11 +140,6 @@ public class MainActivity extends Activity {
                 + "exact de l'étiquette dans chaque case — laisse vide pour ne pas l'utiliser. "
                 + "Le bas de la barre reste traversant, tu gardes tes traits de navigation.");
         check("barre_on", "Afficher la barre du bas", true);
-        check("ouvrir_case1", "Ouvrir la première case au lancement de Feeder", true);
-        check("tiroir_ferme", "Refermer le menu latéral dès qu'il s'ouvre", true);
-        help("Le glissement qui ouvre le menu peut partir du milieu de l'écran, hors de "
-                + "portée de la lisière gauche. On le laisse donc s'ouvrir et on le referme "
-                + "aussitôt — sauf pendant un changement de liste, qui en a besoin.");
         for (int i = 1; i <= 5; i++) {
             final int n = i;
             text("case" + i, "", "Case " + i + " · nom de la liste");

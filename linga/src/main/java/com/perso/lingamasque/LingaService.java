@@ -47,6 +47,7 @@ public class LingaService extends AccessibilityService {
     private long lastScan = 0;
     private String dernierEtat = "";
     private String vuDevant = "";
+    private String devantReel = "";   // la dernière application réellement passée devant
 
 
     @Override
@@ -100,10 +101,17 @@ public class LingaService extends AccessibilityService {
             log((devant.equals(pkg) ? "Linga devant : " : "Autre application devant : ") + devant);
         }
 
-        boolean ici = pkg.equals(devant);
-        if (!ici) {
+        // Seul un changement de fenêtre dit qui est vraiment devant. En interrogeant la
+        // fenêtre active, on récupérait parfois Linga une fraction de seconde après l'avoir
+        // quittée — et le cache réapparaissait brièvement par-dessus l'application suivante.
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && !devant.equals("null") && !devant.isEmpty()) {
+            devantReel = devant;
+        }
+        boolean ici = pkg.equals(devantReel);
+        if (ici && e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
-            ici = r != null && pkg.equals(String.valueOf(r.getPackageName()));
+            if (r != null && !pkg.equals(String.valueOf(r.getPackageName()))) ici = false;
         }
         if (!ici) {
             dedans = false;
