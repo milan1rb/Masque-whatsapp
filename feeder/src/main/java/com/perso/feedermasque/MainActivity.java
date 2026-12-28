@@ -260,7 +260,7 @@ public class MainActivity extends Activity {
         number("bbar_h", 56, 30, 110, "Hauteur (dp)");
         number("bbar_icone", 25, 14, 44, "Taille des icônes (dp)");
         number("nav_h", 0, 0, 80, "Hauteur laissée cliquable en bas (dp, 0 = automatique)");
-        text("bbar_col", "#15161A", "Couleur du fond");
+        text("bbar_col", "#000000", "Couleur du fond");
         text("bbar_sel", "#2F313D", "Couleur de la pastille");
         text("bbar_actif", "#FFFFFF", "Icône de la liste ouverte");
         text("bbar_inactif", "#9BA1AC", "Icônes des autres");

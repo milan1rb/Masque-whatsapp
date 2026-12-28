@@ -225,11 +225,11 @@ public class FeederService extends AccessibilityService {
             int h = dp(prefs.getInt("bbar_h", 56));
             int nav = navPx(prefs);
             Rect r = new Rect(0, screenH - h - nav, screenW, screenH - nav);
-            voulus.put("bbar", new Cache(r, couleur(prefs, "bbar_col", "#15161A"), true));
+            voulus.put("bbar", new Cache(r, couleur(prefs, "bbar_col", "#000000"), true));
             if (nav > 0) {
                 voulus.put("bbarnav", new Cache(
                         new Rect(0, screenH - nav, screenW, screenH),
-                        couleur(prefs, "bbar_col", "#15161A"), false));
+                        couleur(prefs, "bbar_col", "#000000"), false));
             }
         }
         if (!tiroir && prefs.getBoolean("fab_on", true)) {
@@ -427,6 +427,10 @@ public class FeederService extends AccessibilityService {
         String voulue = actifs.get(i);
         if (voulue.equalsIgnoreCase(listeCourante)) return;
         log("Barre : case " + (i + 1) + " touchée, « " + voulue + " »");
+        // la pastille suit l'appui sans attendre que le titre du haut change
+        listeCourante = voulue;
+        View bv = masks.get("bbar");
+        if (bv != null) bv.invalidate();
         poserVoile(voulue);
         demander(this, voulue);
     }
@@ -449,7 +453,7 @@ public class FeederService extends AccessibilityService {
                 textes.add(prefs.getString("emoji" + (i + 1), "").trim());
             }
             if (actifs.isEmpty()) return;
-            c.drawColor(couleur(prefs, "bbar_col", "#15161A"));
+            c.drawColor(couleur(prefs, "bbar_col", "#000000"));
             float w = getWidth() / (float) actifs.size();
             int taille = prefs.getInt("bbar_icone", 25);
             for (int i = 0; i < actifs.size(); i++) {
@@ -458,10 +462,11 @@ public class FeederService extends AccessibilityService {
                 if (ici) {
                     Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
                     p.setColor(couleur(prefs, "bbar_sel", "#2F313D"));
-                    float m = dp(6);
-                    RectF pil = new RectF(cell.left + m, cell.top + m * 0.7f,
-                            cell.right - m, cell.bottom - m * 0.7f);
-                    c.drawRoundRect(pil, pil.height() / 2f, pil.height() / 2f, p);
+                    float mx = cell.width() * 0.16f, my = dp(7);
+                    RectF pil = new RectF(cell.left + mx, cell.top + my,
+                            cell.right - mx, cell.bottom - my);
+                    float r = pil.height() / 2f;
+                    c.drawRoundRect(pil, r, r, p);
                 }
                 iconColor = ici ? couleur(prefs, "bbar_actif", "#FFFFFF")
                         : couleur(prefs, "bbar_inactif", "#9BA1AC");
@@ -652,19 +657,46 @@ public class FeederService extends AccessibilityService {
             ouvrirTiroir(all);
             return;
         }
-        for (Node n : all) {
-            if (n.label.isEmpty()) continue;
-            if (!n.label.equals(cherche)) continue;
-            if (n.r.width() < dp(40)) continue;             // le chevron seul ne compte pas
+        // D'abord le nom exact, puis un nom qui commence pareil : selon la largeur du
+        // menu, Feeder tronque parfois le libellé avec des points de suspension.
+        Node trouve = chercheLigne(all, cherche, true);
+        if (trouve == null && essais >= 2) trouve = chercheLigne(all, cherche, false);
+        if (trouve != null) {
             dernierGeste = now;
-            click(n.node);
+            // on retient sa hauteur : si le nom venait à manquer, on saura où appuyer
+            prefs.edit().putInt("posY_" + cherche.hashCode(), trouve.r.centerY()).apply();
+            click(trouve.node);
             fini(prefs, "Étiquette « " + voulue + " » ouverte");
+            return;
+        }
+
+        // Le nom reste introuvable : on retombe sur la place qu'occupait cette ligne
+        // la dernière fois qu'elle a servi.
+        int memoire = prefs.getInt("posY_" + cherche.hashCode(), -1);
+        if (memoire > 0 && essais >= prefs.getInt("etq_essais", 10) - 2) {
+            dernierGeste = now;
+            tap(screenW * 0.35f, memoire);
+            fini(prefs, "Étiquette « " + voulue + " » : appui sur sa place mémorisée");
             return;
         }
 
         if (++essais > prefs.getInt("etq_essais", 10)) {
             fini(prefs, "Abandon : « " + voulue + " » absente du menu");
         }
+    }
+
+    /** La ligne du menu portant ce nom : exactement, ou seulement au début. */
+    private Node chercheLigne(List<Node> all, String cherche, boolean exact) {
+        for (Node n : all) {
+            if (n.label.isEmpty()) continue;
+            if (n.r.width() < dp(40)) continue;             // le chevron seul ne compte pas
+            if (exact ? n.label.equals(cherche)
+                      : (n.label.startsWith(cherche) || cherche.startsWith(n.label)
+                         && n.label.length() >= 3)) {
+                return n;
+            }
+        }
+        return null;
     }
 
     /**
