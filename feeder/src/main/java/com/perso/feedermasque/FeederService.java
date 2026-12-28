@@ -62,6 +62,7 @@ public class FeederService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private final java.util.LinkedHashMap<String, View> masks = new java.util.LinkedHashMap<>();
+    private final java.util.HashMap<String, String> poses = new java.util.HashMap<>();
     private int screenW, screenH;
     private long lastScan = 0;
     private String dernierEtat = "";
@@ -167,7 +168,7 @@ public class FeederService extends AccessibilityService {
         }
 
         long now = SystemClock.uptimeMillis();
-        if (now - lastScan < 150) return;
+        if (now - lastScan < 220) return;
         lastScan = now;
 
         List<Node> all = allNodes();
@@ -233,7 +234,7 @@ public class FeederService extends AccessibilityService {
         }
         if (!tiroir && prefs.getBoolean("fab_on", true)) {
             int hb = prefs.getBoolean("barre_on", true) ? dp(prefs.getInt("bbar_h", 56)) : 0;
-            int bas = screenH - navPx(prefs) - hb + dp(prefs.getInt("fab_chevauche", 2));
+            int bas = screenH - navPx(prefs) - hb + dp(prefs.getInt("fab_chevauche", 0));
             int haut = bas - dp(prefs.getInt("fab_h", 46));
             int droite = screenW - dp(prefs.getInt("fab_droite", 0));
             int gauche = droite - dp(prefs.getInt("fab_l", 110));
@@ -276,6 +277,7 @@ public class FeederService extends AccessibilityService {
             java.util.Map.Entry<String, View> e = it.next();
             if (voulus.containsKey(e.getKey())) continue;
             try { wm.removeView(e.getValue()); } catch (Exception ignored) { }
+            poses.remove(e.getKey());
             it.remove();
         }
         for (java.util.Map.Entry<String, Cache> e : voulus.entrySet()) {
@@ -291,6 +293,14 @@ public class FeederService extends AccessibilityService {
                     flags, Color.alpha(c.col) == 255
                             ? PixelFormat.OPAQUE : PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.START;
+            // Reposer une fenêtre identique à chaque passage coûtait cher et saccadait
+            // l'ouverture : on ne la touche que si sa place ou sa couleur a bougé.
+            String signature = c.r.flattenToString() + "|" + c.col + "|" + c.bloque;
+            if (signature.equals(poses.get(e.getKey())) && masks.containsKey(e.getKey())) {
+                if (e.getKey().equals("bbar")) masks.get(e.getKey()).invalidate();
+                continue;
+            }
+            poses.put(e.getKey(), signature);
             try {
                 View v = masks.get(e.getKey());
                 boolean dessine = e.getKey().equals("bbar");
@@ -492,6 +502,7 @@ public class FeederService extends AccessibilityService {
             try { wm.removeView(v); } catch (Exception ignored) { }
         }
         masks.clear();
+        poses.clear();
         dernierEtat = "";
     }
 
@@ -531,7 +542,7 @@ public class FeederService extends AccessibilityService {
             voile = f;
             final long serie = ++voileSerie;
             handler.postDelayed(() -> { if (voileSerie == serie) retirerVoile(); },
-                    Math.max(400, prefs.getInt("voile_max", 2500)));
+                    Math.max(400, prefs.getInt("voile_max", 3500)));
             log("Voile posé");
         } catch (Exception e) {
             voile = null;
@@ -821,7 +832,7 @@ public class FeederService extends AccessibilityService {
     }
 
     private void collect(AccessibilityNodeInfo n, int depth, List<Node> out) {
-        if (n == null || depth > 28 || out.size() > 900) return;
+        if (n == null || depth > 26 || out.size() > 600) return;
         if (n.isVisibleToUser()) {
             Rect r = new Rect();
             n.getBoundsInScreen(r);

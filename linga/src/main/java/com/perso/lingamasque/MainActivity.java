@@ -57,6 +57,19 @@ public class MainActivity extends Activity {
         title("Ce que fait le masque");
         check("bas_on", "Cacher la barre du bas", true);
         number("bas_h", 72, 20, 200, "Hauteur du cache du bas (dp)");
+        Button couleur = new Button(this);
+        couleur.setAllCaps(false);
+        Runnable majCouleur = () -> couleur.setText("Couleur du cache : "
+                + (prefs.getString("bas_col", "#FFFFFF").trim()
+                        .equalsIgnoreCase("#000000") ? "noir" : "blanc"));
+        majCouleur.run();
+        couleur.setOnClickListener(v -> {
+            boolean noir = prefs.getString("bas_col", "#FFFFFF").trim()
+                    .equalsIgnoreCase("#000000");
+            prefs.edit().putString("bas_col", noir ? "#FFFFFF" : "#000000").apply();
+            majCouleur.run();
+        });
+        cur.addView(couleur);
 
         title("Application surveillée");
         help("Choisis Linga dans la liste. Sans le bon nom de paquet, le service ne voit rien.");

@@ -219,7 +219,7 @@ public class MainActivity extends Activity {
                 + "sans condition : il ne peut pas rester bloqué. Si tu vois la fin de la "
                 + "manœuvre, allonge la durée.");
         check("voile_on", "Afficher cet écran", true);
-        number("voile_max", 2500, 400, 6000, "Durée maximale (ms)");
+        number("voile_max", 3500, 400, 8000, "Durée maximale (ms)");
         number("voile_icone", 84, 0, 200, "Taille de l'icône (dp)");
         text("voile_col", "#000000", "Couleur de l'écran");
         text("voile_icone_col", "#FFFFFF", "Couleur de l'icône");
@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
         number("fab_l", 110, 30, 260, "Largeur (dp)");
         number("fab_h", 46, 20, 120, "Hauteur (dp)");
         number("fab_droite", 0, 0, 120, "Distance au bord droit (dp)");
-        number("fab_chevauche", 2, 0, 40, "Recouvrement sur la barre (dp)");
+        number("fab_chevauche", 0, 0, 40, "Recouvrement sur la barre (dp)");
         text("fab_col", "#000000", "Couleur");
 
         title("Apparence de la barre");
