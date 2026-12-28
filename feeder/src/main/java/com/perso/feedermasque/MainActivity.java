@@ -218,6 +218,17 @@ public class MainActivity extends Activity {
         number("etq_pause", 450, 150, 2000, "Attente entre deux tentatives (ms)");
 
 
+        title("Écran qui cache l'ouverture du menu");
+        help("Pendant un changement de liste, un écran se pose pour masquer le menu qui "
+                + "s'ouvre. Il porte l'icône de la case visée. Une seule minuterie le retire, "
+                + "sans condition : il ne peut pas rester bloqué. Si tu vois la fin de la "
+                + "manœuvre, allonge la durée.");
+        check("voile_on", "Afficher cet écran", true);
+        number("voile_max", 2500, 400, 6000, "Durée maximale (ms)");
+        number("voile_icone", 84, 0, 200, "Taille de l'icône (dp)");
+        text("voile_col", "#000000", "Couleur de l'écran");
+        text("voile_icone_col", "#FFFFFF", "Couleur de l'icône");
+
         title("Détail des caches");
         check("barre_tout", "Toute la barre, et pas seulement le ☰", true);
         check("barre_bloque", "La barre avale les appuis", true);

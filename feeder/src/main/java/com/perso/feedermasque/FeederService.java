@@ -75,6 +75,9 @@ public class FeederService extends AccessibilityService {
     private String listeCourante = "";     // le titre affiché en haut, donc la liste ouverte
 
     private boolean dedans = false;        // Feeder est-il devant ?
+    private View voile = null;             // l'écran qui cache l'ouverture du menu
+    private long voileSerie = 0;           // numéro de la pose en cours
+    private String voileNom = "";          // la liste visée, pour son icône
     private long entreA = 0;               // quand il est passé devant
 
     @Override
@@ -105,6 +108,7 @@ public class FeederService extends AccessibilityService {
         @Override
         public void onReceive(android.content.Context c, android.content.Intent i) {
             abandonner("écran éteint");
+            retirerVoile();
             clearMasks();
             dedans = false;
         }
@@ -148,6 +152,7 @@ public class FeederService extends AccessibilityService {
             entreA = SystemClock.uptimeMillis();
             String premiere = prefs.getString("case1", "").trim();
             if (prefs.getBoolean("ouvrir_case1", true) && !premiere.isEmpty()) {
+                poserVoile(premiere);
                 demander(this, premiere);
                 log("Ouverture : première case « " + premiere + " »");
             }
@@ -204,6 +209,8 @@ public class FeederService extends AccessibilityService {
         } else {
             fermetures = 0;
             titreCourant(all);
+            // la manœuvre est finie : le menu est refermé et plus rien n'est en attente
+            if (voile != null && cible == null) retirerVoile();
         }
         java.util.LinkedHashMap<String, Cache> voulus = new java.util.LinkedHashMap<>();
 
@@ -404,6 +411,7 @@ public class FeederService extends AccessibilityService {
         String voulue = actifs.get(i);
         if (voulue.equalsIgnoreCase(listeCourante)) return;
         log("Barre : case " + (i + 1) + " touchée, « " + voulue + " »");
+        poserVoile(voulue);
         demander(this, voulue);
     }
 
@@ -483,6 +491,101 @@ public class FeederService extends AccessibilityService {
 
     // ---------- 2. l'ouverture d'une étiquette ----------
 
+    /**
+     * L'écran qui cache l'ouverture du menu.
+     *
+     * Une seule minuterie le retire, sans condition et sans prolongation : c'est ce qui
+     * garantit qu'il ne peut pas rester collé. Si la macro dépasse ce délai, on verra la
+     * fin de la manœuvre — c'est préférable à un écran bloqué.
+     */
+    private void poserVoile(String nom) {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!prefs.getBoolean("voile_on", true)) return;
+        retirerVoile();
+        voileNom = nom == null ? "" : nom;
+        try {
+            android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+            f.setBackgroundColor(couleur(prefs, "voile_col", "#000000"));
+            int t = dp(prefs.getInt("voile_icone", 84));
+            android.widget.FrameLayout.LayoutParams ip =
+                    new android.widget.FrameLayout.LayoutParams(t, t);
+            ip.gravity = Gravity.CENTER;
+            f.addView(vueIcone(prefs), ip);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT, 0, 0,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.OPAQUE);
+            lp.gravity = Gravity.TOP | Gravity.START;
+            f.setOnTouchListener((v, e) -> true);
+            wm.addView(f, lp);
+            voile = f;
+            final long serie = ++voileSerie;
+            handler.postDelayed(() -> { if (voileSerie == serie) retirerVoile(); },
+                    Math.max(400, prefs.getInt("voile_max", 2500)));
+            log("Voile posé");
+        } catch (Exception e) {
+            voile = null;
+        }
+    }
+
+    /** Le retrait, sans aucune condition. */
+    private void retirerVoile() {
+        voileSerie++;
+        View v = voile;
+        voile = null;
+        voileNom = "";
+        if (v == null) return;
+        try { wm.removeView(v); } catch (Exception ignored) { }
+        log("Voile retiré");
+    }
+
+    /** L'icône de la case visée, ou celle de l'application. */
+    private View vueIcone(SharedPreferences prefs) {
+        int rang = -1;
+        if (!voileNom.isEmpty()) {
+            for (int i = 0; i < 5; i++) {
+                if (prefs.getString("case" + (i + 1), "").trim()
+                        .equalsIgnoreCase(voileNom)) { rang = i; break; }
+            }
+        }
+        if (rang < 0) {
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            try {
+                iv.setImageDrawable(getPackageManager()
+                        .getApplicationIcon(prefs.getString("pkg", DEFAULT_PKG)));
+            } catch (Exception ignored) { }
+            return iv;
+        }
+        final String emoji = prefs.getString("emoji" + (rang + 1), "").trim();
+        final int index = prefs.getInt("icone" + (rang + 1), rang);
+        final int col = couleur(prefs, "voile_icone_col", "#FFFFFF");
+        return new View(this) {
+            @Override
+            protected void onDraw(Canvas c) {
+                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                p.setColor(col);
+                if (!emoji.isEmpty()) {
+                    p.setTextAlign(Paint.Align.CENTER);
+                    p.setTextSize(getHeight() * 0.8f);
+                    Paint.FontMetrics fm = p.getFontMetrics();
+                    c.drawText(emoji, getWidth() / 2f,
+                            getHeight() / 2f - (fm.ascent + fm.descent) / 2f, p);
+                    return;
+                }
+                float s = Math.min(getWidth(), getHeight()) / 256f;
+                Matrix m = new Matrix();
+                m.setScale(s, s);
+                Path pa = Icones.get(index);
+                pa.transform(m);
+                c.drawPath(pa, p);
+            }
+        };
+    }
+
     /** Tout arrêter : la macro en cours est oubliée. */
     private void abandonner(String pourquoi) {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -492,6 +595,7 @@ public class FeederService extends AccessibilityService {
             essais = 0;
             log("Macro annulée : " + pourquoi);
         }
+        retirerVoile();
     }
 
     /** Appelé par le raccourci du bureau. */
