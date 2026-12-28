@@ -77,6 +77,8 @@ public class FeederService extends AccessibilityService {
     // --- voile de lancement ---
     private View voile = null;
     private String voileNom = "";          // la liste visée, pour afficher son icône
+    private boolean dedans = false;        // Feeder est-il devant ?
+    private long entreA = 0;               // quand il est passé devant
     private long voileAt = 0;
     private String etatStable = null;
     private int passesStables = 0;
@@ -122,8 +124,21 @@ public class FeederService extends AccessibilityService {
         if (!pkg.equals(String.valueOf(e.getPackageName()))) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
             if (r == null || !pkg.equals(String.valueOf(r.getPackageName()))) {
+                dedans = false;
                 clearMasks();
                 return;
+            }
+        }
+
+        if (!dedans) {
+            dedans = true;
+            entreA = SystemClock.uptimeMillis();
+            String premiere = prefs.getString("case1", "").trim();
+            if (prefs.getBoolean("ouvrir_case1", true) && !premiere.isEmpty()) {
+                voileNom = premiere;
+                if (prefs.getBoolean("voile_on", true)) poserVoile();
+                demander(this, premiere);
+                log("Ouverture : première case « " + premiere + " »");
             }
         }
 
@@ -172,8 +187,12 @@ public class FeederService extends AccessibilityService {
     private void poserCaches(SharedPreferences prefs, List<Node> all) {
         if (releve(prefs, all)) return;
         boolean tiroir = tiroirOuvert(all);
-        if (tiroir) noterEtiquettes(prefs, all);
-        else titreCourant(all);
+        if (tiroir) {
+            noterEtiquettes(prefs, all);
+            refermerTiroir(prefs);
+        } else {
+            titreCourant(all);
+        }
         java.util.LinkedHashMap<String, Cache> voulus = new java.util.LinkedHashMap<>();
 
         if (!tiroir && prefs.getBoolean("barre_on", true)) {
@@ -672,6 +691,23 @@ public class FeederService extends AccessibilityService {
         prefs.edit().putString("etiquettes", b.toString().trim()).apply();
         log("Étiquettes relevées : " + vues.size());
     }
+
+    /**
+     * Le glissement qui ouvre le menu part aussi du milieu de l'écran, où aucune lisière
+     * ne peut l'arrêter. On le laisse donc s'ouvrir, et on le referme aussitôt — sauf
+     * pendant une macro ou un relevé, qui en ont besoin.
+     */
+    private void refermerTiroir(SharedPreferences prefs) {
+        if (!prefs.getBoolean("tiroir_ferme", true)) return;
+        if (cible != null) return;
+        if (prefs.getLong("releve_at", 0) != 0) return;
+        if (SystemClock.uptimeMillis() - fermeA < 700) return;
+        fermeA = SystemClock.uptimeMillis();
+        performGlobalAction(GLOBAL_ACTION_BACK);
+        log("Menu refermé");
+    }
+
+    private long fermeA = 0;
 
     /** Le titre de la barre du haut dit quelle liste est ouverte. */
     private void titreCourant(List<Node> all) {
