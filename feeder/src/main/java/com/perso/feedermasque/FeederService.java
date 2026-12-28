@@ -210,6 +210,7 @@ public class FeederService extends AccessibilityService {
             noterEtiquettes(prefs, all);
             refermerTiroir(prefs);
         } else {
+            fermetures = 0;
             titreCourant(all);
         }
         java.util.LinkedHashMap<String, Cache> voulus = new java.util.LinkedHashMap<>();
@@ -737,16 +738,21 @@ public class FeederService extends AccessibilityService {
      * pendant une macro ou un relevé, qui en ont besoin.
      */
     private void refermerTiroir(SharedPreferences prefs) {
-        if (!prefs.getBoolean("tiroir_ferme", true)) return;
-        if (cible != null) return;
-        if (prefs.getLong("releve_at", 0) != 0) return;
-        if (SystemClock.uptimeMillis() - fermeA < 700) return;
+        if (!prefs.getBoolean("tiroir_ferme", true)) { fermetures = 0; return; }
+        if (cible != null) { fermetures = 0; return; }
+        if (prefs.getLong("releve_at", 0) != 0) { fermetures = 0; return; }
+        if (SystemClock.uptimeMillis() - fermeA < 900) return;
+        // jamais plus de deux Retour d'affilée : si le menu ne se ferme pas, c'est que
+        // ce n'en était pas un, et il ne faut surtout pas insister
+        if (fermetures >= 2) return;
         fermeA = SystemClock.uptimeMillis();
+        fermetures++;
         performGlobalAction(GLOBAL_ACTION_BACK);
         log("Menu refermé");
     }
 
     private long fermeA = 0;
+    private int fermetures = 0;
 
     /** Le titre de la barre du haut dit quelle liste est ouverte. */
     private void titreCourant(List<Node> all) {
@@ -771,11 +777,22 @@ public class FeederService extends AccessibilityService {
         }
     }
 
+    /**
+     * Le menu est ouvert seulement si DEUX de ses entrées fixes sont visibles en même temps.
+     * Avec une seule, le titre de la barre du haut suffisait à nous tromper : quand la liste
+     * ouverte s'appelle « Tous les flux », le service croyait voir le menu et appuyait sur
+     * Retour — ce qui fermait Feeder aussitôt.
+     */
     private boolean tiroirOuvert(List<Node> all) {
+        java.util.HashSet<String> vus = new java.util.HashSet<>();
         for (Node n : all) {
-            if (!n.label.isEmpty() && contientUn(n.label, TIROIR_OUVERT)) return true;
+            if (n.label.isEmpty()) continue;
+            for (String s : TIROIR_OUVERT) {
+                if (n.label.contains(s)) vus.add(s.startsWith("tous") || s.startsWith("all")
+                        ? "flux" : "sauvegardes");
+            }
         }
-        return false;
+        return vus.size() >= 2;
     }
 
     private void fini(SharedPreferences prefs, String message) {
