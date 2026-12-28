@@ -217,14 +217,6 @@ public class MainActivity extends Activity {
         number("etq_essais", 10, 2, 30, "Tentatives avant d'abandonner");
         number("etq_pause", 450, 150, 2000, "Attente entre deux tentatives (ms)");
 
-        title("Écran de passage");
-        check("voile_on", "Écran noir pendant l'ouverture", true);
-        number("voile_icone", 84, 0, 200, "Taille de l'icône (dp)");
-        text("voile_icone_col", "#FFFFFF", "Couleur de l'icône de la case");
-        number("voile_min", 350, 0, 2000, "Durée minimale (ms)");
-        number("voile_max", 5000, 400, 12000, "Durée maximale (ms)");
-        number("voile_fondu", 180, 0, 800, "Fondu de sortie (ms)");
-        text("voile_col", "#000000", "Couleur");
 
         title("Détail des caches");
         check("barre_tout", "Toute la barre, et pas seulement le ☰", true);
@@ -266,7 +258,6 @@ public class MainActivity extends Activity {
         text("bbar_sel", "#2F313D", "Couleur de la pastille");
         text("bbar_actif", "#FFFFFF", "Icône de la liste ouverte");
         text("bbar_inactif", "#9BA1AC", "Icônes des autres");
-        check("voile_tab", "Écran de passage à chaque changement de liste", true);
 
         title("Diagnostic");
         journal = new TextView(this);

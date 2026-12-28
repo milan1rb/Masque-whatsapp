@@ -74,14 +74,8 @@ public class FeederService extends AccessibilityService {
     private String vuDevant = "";          // dernière application vue, pour le journal
     private String listeCourante = "";     // le titre affiché en haut, donc la liste ouverte
 
-    // --- voile de lancement ---
-    private View voile = null;
-    private String voileNom = "";          // la liste visée, pour afficher son icône
     private boolean dedans = false;        // Feeder est-il devant ?
     private long entreA = 0;               // quand il est passé devant
-    private long voileAt = 0;
-    private String etatStable = null;
-    private int passesStables = 0;
 
     @Override
     protected void onServiceConnected() {
@@ -142,7 +136,7 @@ public class FeederService extends AccessibilityService {
         if (!pkg.equals(String.valueOf(e.getPackageName()))) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
             if (r == null || !pkg.equals(String.valueOf(r.getPackageName()))) {
-                if (dedans || voile != null) abandonner("Feeder n'est plus devant");
+                if (dedans) abandonner("Feeder n'est plus devant");
                 dedans = false;
                 clearMasks();
                 return;
@@ -154,8 +148,6 @@ public class FeederService extends AccessibilityService {
             entreA = SystemClock.uptimeMillis();
             String premiere = prefs.getString("case1", "").trim();
             if (prefs.getBoolean("ouvrir_case1", true) && !premiere.isEmpty()) {
-                voileNom = premiere;
-                if (prefs.getBoolean("voile_on", true)) poserVoile();
                 demander(this, premiere);
                 log("Ouverture : première case « " + premiere + " »");
             }
@@ -253,7 +245,6 @@ public class FeederService extends AccessibilityService {
         }
         appliquer(voulus);
         String etat = voulus.keySet().toString();
-        peutLeverVoile(etat, tiroir);
         if (!etat.equals(dernierEtat)) {
             dernierEtat = etat;
             log("Caches : " + (voulus.isEmpty() ? "aucun" : etat));
@@ -413,9 +404,6 @@ public class FeederService extends AccessibilityService {
         String voulue = actifs.get(i);
         if (voulue.equalsIgnoreCase(listeCourante)) return;
         log("Barre : case " + (i + 1) + " touchée, « " + voulue + " »");
-        voileNom = voulue;
-        if (prefs.getBoolean("voile_on", true)) poserVoile();
-        else log("Voile désactivé dans les réglages");
         demander(this, voulue);
     }
 
@@ -495,163 +483,15 @@ public class FeederService extends AccessibilityService {
 
     // ---------- 2. l'ouverture d'une étiquette ----------
 
-    /** Le raccourci demande le voile : il doit être là avant que Feeder ne s'affiche. */
-    static void voileMaintenant(android.content.Context ctx) {
-        FeederService f = live;
-        if (f == null) return;
-        if (!ctx.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("voile_on", true)) return;
-        f.handler.post(f::poserVoile);
-    }
-
-    /** Un écran noir avec l'icône de Feeder, le temps que les caches se mettent en place. */
-    private void poserVoile() {
-        voileAt = SystemClock.uptimeMillis();
-        etatStable = null;
-        passesStables = 0;
-        if (voile != null) { voile.setAlpha(1f); return; }
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        try {
-            android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-            f.setBackgroundColor(couleur(prefs, "voile_col", "#000000"));
-            try {
-                int t = dp(prefs.getInt("voile_icone", 84));
-                View iv = vueIcone(prefs, t);
-                android.widget.FrameLayout.LayoutParams lp =
-                        new android.widget.FrameLayout.LayoutParams(t, t);
-                lp.gravity = Gravity.CENTER;
-                f.addView(iv, lp);
-            } catch (Exception ignored) { }
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT, 0, 0,
-                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                    PixelFormat.OPAQUE);
-            lp.gravity = Gravity.TOP | Gravity.START;
-            f.setOnTouchListener((v, e) -> true);
-            wm.addView(f, lp);
-            voile = f;
-            log("Voile posé");
-            final long marque = voileAt;
-            handler.postDelayed(() -> {
-                if (voile != null && voileAt == marque) abandonner("garde absolu");
-            }, BUTOIR + 1000);
-            log("Voile posé");
-            // filet de sécurité : il ne doit jamais rester collé
-            minuterie(prefs.getInt("voile_max", 5000));
-        } catch (Exception e) {
-            voile = null;
-        }
-    }
-
-    /** Le voile se lève quand les caches sont posés et ne bougent plus. */
-    private void peutLeverVoile(String etat, boolean tiroir) {
-        if (voile == null) return;
-        // pendant que la macro ouvre le menu, le voile cache la manœuvre
-        if (cible != null || tiroir) { etatStable = null; passesStables = 0; return; }
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (SystemClock.uptimeMillis() - voileAt < prefs.getInt("voile_min", 350)) return;
-        if (etat.equals(etatStable)) passesStables++;
-        else { etatStable = etat; passesStables = 1; }
-        if (passesStables >= 2) {
-            log("Voile levé, caches en place");
-            log("Voile levé, caches en place");
-            retirerVoile(prefs.getInt("voile_fondu", 180));
-        }
-    }
-
-    /**
-     * L'image du voile : l'icône de la case visée si on en connaît une, sinon celle
-     * de l'application.
-     */
-    private View vueIcone(SharedPreferences prefs, int taille) {
-        int rang = -1;
-        if (!voileNom.isEmpty()) {
-            for (int i = 0; i < 5; i++) {
-                if (prefs.getString("case" + (i + 1), "").trim()
-                        .equalsIgnoreCase(voileNom)) { rang = i; break; }
-            }
-        }
-        if (rang < 0) {
-            android.widget.ImageView iv = new android.widget.ImageView(this);
-            try {
-                iv.setImageDrawable(getPackageManager()
-                        .getApplicationIcon(prefs.getString("pkg", DEFAULT_PKG)));
-            } catch (Exception ignored) { }
-            return iv;
-        }
-        final String emoji = prefs.getString("emoji" + (rang + 1), "").trim();
-        final int index = prefs.getInt("icone" + (rang + 1), rang);
-        final int col = couleur(prefs, "voile_icone_col", "#FFFFFF");
-        return new View(this) {
-            @Override
-            protected void onDraw(Canvas c) {
-                if (!emoji.isEmpty()) {
-                    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    p.setColor(col);
-                    p.setTextAlign(Paint.Align.CENTER);
-                    p.setTextSize(getHeight() * 0.8f);
-                    Paint.FontMetrics fm = p.getFontMetrics();
-                    c.drawText(emoji, getWidth() / 2f,
-                            getHeight() / 2f - (fm.ascent + fm.descent) / 2f, p);
-                    return;
-                }
-                float s = Math.min(getWidth(), getHeight()) / 256f;
-                Matrix m = new Matrix();
-                m.setScale(s, s);
-                Path pa = Icones.get(index);
-                pa.transform(m);
-                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                paint.setColor(col);
-                c.drawPath(pa, paint);
-            }
-        };
-    }
-
-    /**
-     * Le filet de sécurité. Tant que la macro travaille, il se redonne du temps :
-     * sans cela le voile se levait en plein mouvement et laissait voir le menu.
-     */
-    private void minuterie(int delai) {
-        handler.postDelayed(() -> {
-            if (voile == null) return;
-            long age = SystemClock.uptimeMillis() - voileAt;
-            // la prolongation a une fin : passé ce butoir, le voile s'en va quoi qu'il arrive
-            if (cible != null && age < BUTOIR) { minuterie(800); return; }
-            abandonner(age >= BUTOIR ? "butoir de sécurité" : "temps maximum");
-        }, delai);
-    }
-
-    /** Durée au-delà de laquelle aucun voile n'a le droit de rester, quelle qu'en soit la raison. */
-    private static final long BUTOIR = 12000;
-
-    /** Tout arrêter : le voile s'en va et la macro est oubliée. */
+    /** Tout arrêter : la macro en cours est oubliée. */
     private void abandonner(String pourquoi) {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (prefs.getLong("cible_at", 0) != 0 || cible != null) {
             prefs.edit().remove("cible").remove("cible_at").apply();
             cible = null;
             essais = 0;
+            log("Macro annulée : " + pourquoi);
         }
-        if (voile != null) log("Voile retiré : " + pourquoi);
-        retirerVoile(0);
-    }
-
-    private void retirerVoile(int fondu) {
-        final View v = voile;
-        if (v == null) return;
-        voile = null;
-        voileNom = "";
-        log("Voile retiré");
-        if (fondu <= 0) {
-            try { wm.removeView(v); } catch (Exception ignored) { }
-            return;
-        }
-        v.animate().alpha(0f).setDuration(fondu).withEndAction(() -> {
-            try { wm.removeView(v); } catch (Exception ignored) { }
-        }).start();
     }
 
     /** Appelé par le raccourci du bureau. */
@@ -767,11 +607,6 @@ public class FeederService extends AccessibilityService {
                 View v = masks.get("bbar");
                 if (v != null) v.invalidate();
                 SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-                if (!premier && voile == null && prefs.getBoolean("voile_tab", true)
-                        && prefs.getBoolean("voile_on", true)) {
-                    voileNom = listeCourante;
-                    poserVoile();
-                }
             }
             return;
         }

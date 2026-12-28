@@ -46,9 +46,6 @@ public class ShortcutActivity extends Activity {
         String pkg = getSharedPreferences(FeederService.PREFS, MODE_PRIVATE)
                 .getString("pkg", FeederService.DEFAULT_PKG);
 
-        // le voile doit être là avant que Feeder ne s'affiche, pas après
-        FeederService.voileMaintenant(this);
-
         boolean direct = id != ID_AUCUN || getSharedPreferences(FeederService.PREFS, MODE_PRIVATE)
                 .getBoolean("lien_direct", false);
         if (direct && lienDirect(pkg, id, etiquette)) {

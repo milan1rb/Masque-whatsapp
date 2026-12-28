@@ -49,12 +49,6 @@ public class LingaService extends AccessibilityService {
     private String vuDevant = "";
 
 
-    // --- voile ---
-    private View voile = null;
-    private long voileAt = 0;
-    private String etatStable = null;
-    private int passesStables = 0;
-
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
@@ -75,15 +69,12 @@ public class LingaService extends AccessibilityService {
     }
 
     @Override
-    public void onInterrupt() {
-        retirerVoile(0);
-    }
+    public void onInterrupt() { }
 
-    /** Écran éteint : aucun voile ne doit survivre à ça. */
+    /** Écran éteint : on retire les caches, ils seront reposés au retour. */
     private final android.content.BroadcastReceiver ecran = new android.content.BroadcastReceiver() {
         @Override
         public void onReceive(android.content.Context c, android.content.Intent i) {
-            retirerVoile(0);
             clearMasks();
             dedans = false;
         }
@@ -94,7 +85,6 @@ public class LingaService extends AccessibilityService {
         running = false;
         live = null;
         try { unregisterReceiver(ecran); } catch (Exception ignored) { }
-        retirerVoile(0);
         clearMasks();
         return super.onUnbind(i);
     }
@@ -116,8 +106,6 @@ public class LingaService extends AccessibilityService {
             ici = r != null && pkg.equals(String.valueOf(r.getPackageName()));
         }
         if (!ici) {
-            if (voile != null) log("Voile retiré : Linga n'est plus devant");
-            retirerVoile(0);
             dedans = false;
             clearMasks();
             return;
@@ -125,7 +113,6 @@ public class LingaService extends AccessibilityService {
 
         if (!dedans) {
             dedans = true;
-            if (prefs.getBoolean("voile_on", true)) poserVoile();
             log("Linga ouverte");
         }
 
@@ -159,7 +146,6 @@ public class LingaService extends AccessibilityService {
             dernierEtat = etat;
             log("Caches : " + (voulus.isEmpty() ? "aucun" : etat));
         }
-        peutLeverVoile(etat);
     }
 
     /** La hauteur des traits de navigation : celle du système, ou la tienne. */
@@ -220,82 +206,6 @@ public class LingaService extends AccessibilityService {
     private int couleur(SharedPreferences prefs, String cle, String defaut) {
         try { return Color.parseColor(prefs.getString(cle, defaut).trim()); }
         catch (Exception e) { return Color.WHITE; }
-    }
-
-    // ---------- l'écran de passage ----------
-
-    private void poserVoile() {
-        voileAt = SystemClock.uptimeMillis();
-        etatStable = null;
-        passesStables = 0;
-        if (voile != null) { voile.setAlpha(1f); return; }
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        try {
-            android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-            f.setBackgroundColor(couleur(prefs, "voile_col", "#FFFFFF"));
-            try {
-                android.graphics.drawable.Drawable ic = getPackageManager()
-                        .getApplicationIcon(prefs.getString("pkg", DEFAULT_PKG));
-                android.widget.ImageView iv = new android.widget.ImageView(this);
-                iv.setImageDrawable(ic);
-                int t = dp(prefs.getInt("voile_icone", 96));
-                android.widget.FrameLayout.LayoutParams lp =
-                        new android.widget.FrameLayout.LayoutParams(t, t);
-                lp.gravity = Gravity.CENTER;
-                f.addView(iv, lp);
-            } catch (Exception ignored) { }
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT, 0, 0,
-                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                    PixelFormat.OPAQUE);
-            lp.gravity = Gravity.TOP | Gravity.START;
-            f.setOnTouchListener((v, e) -> true);
-            wm.addView(f, lp);
-            voile = f;
-            final long marque = voileAt;
-            handler.postDelayed(() -> {
-                if (voile != null) { log("Voile levé au temps maximum"); retirerVoile(200); }
-            }, prefs.getInt("voile_max", 4000));
-            // garde absolu : rien ne doit pouvoir rester à l'écran
-            handler.postDelayed(() -> {
-                if (voile != null && voileAt == marque) {
-                    log("Voile retiré par le garde absolu");
-                    retirerVoile(0);
-                }
-            }, 12000);
-        } catch (Exception e) {
-            voile = null;
-        }
-    }
-
-    /** Le voile se lève quand le cache est posé et ne bouge plus. */
-    private void peutLeverVoile(String etat) {
-        if (voile == null) return;
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (SystemClock.uptimeMillis() - voileAt < prefs.getInt("voile_min", 500)) return;
-        if (etat.equals(etatStable)) passesStables++;
-        else { etatStable = etat; passesStables = 1; }
-        if (passesStables >= 2) {
-            log("Voile levé, tout est en place");
-            retirerVoile(prefs.getInt("voile_fondu", 220));
-        }
-    }
-
-    private void retirerVoile(int fondu) {
-        final View v = voile;
-        if (v == null) return;
-        voile = null;
-        if (fondu <= 0) {
-            try { wm.removeView(v); } catch (Exception ignored) { }
-            return;
-        }
-        v.animate().alpha(0f).setDuration(fondu).withEndAction(() -> {
-            try { wm.removeView(v); } catch (Exception ignored) { }
-        }).start();
     }
 
     // ---------- outils ----------

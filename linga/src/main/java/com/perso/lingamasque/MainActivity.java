@@ -55,7 +55,6 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         title("Ce que fait le masque");
-        check("voile_on", "Écran d'arrivée avec l'icône", true);
         check("bas_on", "Cacher la barre du bas", true);
         number("bas_h", 72, 20, 200, "Hauteur du cache du bas (dp)");
 
@@ -87,13 +86,6 @@ public class MainActivity extends Activity {
                 + "toujours traversant : il est peint mais ne bloque rien, donc tu gardes "
                 + "l'accès à Retour, Accueil et Récents.");
         number("nav_h", 0, 0, 80, "Hauteur laissée cliquable en bas (dp, 0 = automatique)");
-
-        title("Écran d'arrivée");
-        text("voile_col", "#FFFFFF", "Couleur");
-        number("voile_icone", 96, 0, 220, "Taille de l'icône (dp)");
-        number("voile_min", 500, 0, 3000, "Durée minimale (ms)");
-        number("voile_max", 4000, 500, 9000, "Durée maximale (ms)");
-        number("voile_fondu", 220, 0, 800, "Fondu de sortie (ms)");
 
         title("Diagnostic");
         journal = new TextView(this);
