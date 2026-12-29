@@ -221,6 +221,10 @@ public class FeederService extends AccessibilityService {
 
     /** Rassemble tout ce qu'il y a à cacher, chaque cache gardant sa propre fenêtre. */
     private void poserCaches(SharedPreferences prefs, List<Node> all) {
+        // Pendant un changement de liste, nos caches gênent : un appui simulé sur le ☰ ou
+        // sur une ligne du menu était absorbé par nos propres fenêtres. Le voile couvre
+        // l'écran de toute façon, donc on les retire le temps de la manœuvre.
+        if (cible != null) { clearMasks(); return; }
         if (releve(prefs, all)) return;
         boolean tiroir = tiroirOuvert(all);
         if (tiroir) {
@@ -443,7 +447,6 @@ public class FeederService extends AccessibilityService {
         if (i < 0) i = 0;
         if (i >= actifs.size()) i = actifs.size() - 1;
         String voulue = actifs.get(i);
-        if (voulue.equalsIgnoreCase(listeCourante)) return;
         log("Barre : case " + (i + 1) + " touchée, « " + voulue + " »");
         // la pastille suit l'appui sans attendre que le titre du haut change
         listeCourante = voulue;
@@ -691,7 +694,7 @@ public class FeederService extends AccessibilityService {
             // appuie à sa place avec le doigt. Et on ne déclare rien tant que le menu
             // ne s'est pas refermé — c'est ce qui laissait le menu ouvert sous le voile.
             boolean pris = click(trouve.node);
-            if (!pris) tap(trouve.r.centerX(), trouve.r.centerY());
+            if (!pris) tap(Math.max(dp(60), trouve.r.centerX()), trouve.r.centerY());
             cliques++;
             log("Ligne « " + voulue + " » : " + (pris ? "action" : "appui") + " n°" + cliques);
             if (cliques >= 3) fini(prefs, "Abandon : la ligne ne réagit pas");
@@ -715,16 +718,30 @@ public class FeederService extends AccessibilityService {
 
     /** La ligne du menu portant ce nom : exactement, ou seulement au début. */
     private Node chercheLigne(List<Node> all, String cherche, boolean exact) {
+        Node secours = null;
         for (Node n : all) {
             if (n.label.isEmpty()) continue;
             if (n.r.width() < dp(40)) continue;             // le chevron seul ne compte pas
-            if (exact ? n.label.equals(cherche)
-                      : (n.label.startsWith(cherche) || cherche.startsWith(n.label)
-                         && n.label.length() >= 3)) {
-                return n;
-            }
+            if (n.r.centerY() < screenH * 0.06f) continue;  // jamais le titre de la barre
+            if (n.r.left > screenW * 0.60f) continue;       // le menu occupe la gauche
+            boolean va = exact ? n.label.equals(cherche)
+                    : (n.label.startsWith(cherche)
+                       || (cherche.startsWith(n.label) && n.label.length() >= 3));
+            if (!va) continue;
+            // une ligne réellement cliquable vaut mieux qu'un simple texte
+            if (cliquable(n.node)) return n;
+            if (secours == null) secours = n;
         }
-        return null;
+        return secours;
+    }
+
+    private boolean cliquable(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo cur = n;
+        for (int i = 0; i < 4 && cur != null; i++) {
+            if (cur.isClickable()) return true;
+            cur = cur.getParent();
+        }
+        return false;
     }
 
     /**
