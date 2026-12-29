@@ -44,6 +44,7 @@ jobs:
           cp couleur/build/outputs/apk/debug/*.apk CouleurMasque.apk
           cp meta/build/outputs/apk/debug/*.apk MetaMasque.apk
           cp linga/build/outputs/apk/debug/*.apk LingaMasque.apk
+          cp sauvegarde/build/outputs/apk/debug/*.apk SauvegardeMasques.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apks
@@ -57,6 +58,7 @@ jobs:
             CouleurMasque.apk
             MetaMasque.apk
             LingaMasque.apk
+            SauvegardeMasques.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -71,4 +73,5 @@ jobs:
             CouleurMasque.apk
             MetaMasque.apk
             LingaMasque.apk
+            SauvegardeMasques.apk
           make_latest: true

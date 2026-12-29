@@ -38,5 +38,11 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_config" />
         </service>
+    
+        <!-- Porte de service pour Sauvegarde Masques -->
+        <provider
+            android:name=".PrefsProvider"
+            android:authorities="${applicationId}.prefs"
+            android:exported="true" />
     </application>
 </manifest>

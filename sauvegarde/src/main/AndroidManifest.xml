@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Sans cette liste, Android 11+ cache ces applications a la notre. -->
+    <queries>
+        <package android:name="com.perso.wamasque" />
+        <package android:name="com.perso.kiwimasque" />
+        <package android:name="com.perso.tgsmasque" />
+        <package android:name="com.perso.feedermasque" />
+        <package android:name="com.perso.couleurmasque" />
+        <package android:name="com.perso.metamasque" />
+        <package android:name="com.perso.lingamasque" />
+        <package android:name="app.olauncher.v2" />
+        <package android:name="app.olauncher" />
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@android:drawable/ic_menu_save"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
