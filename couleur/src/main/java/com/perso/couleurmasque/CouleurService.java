@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 import java.util.Locale;
 
@@ -48,16 +49,12 @@ public class CouleurService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
-        String pkg = String.valueOf(e.getPackageName());
-        if (pkg.equals("null") || pkg.isEmpty()) return;
-        if (pkg.equals(getPackageName())) return;          // nos propres réglages : on ne touche à rien
-
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!prefs.getBoolean("on", true)) return;
 
-        // Les claviers et les fenêtres système ne sont pas un changement d'application.
-        if (e.getClassName() != null
-                && String.valueOf(e.getClassName()).contains("InputMethod")) return;
+        String pkg = devantReel(String.valueOf(e.getPackageName()));
+        if (pkg == null) return;
+        if (pkg.equals(getPackageName())) return;          // nos propres réglages
 
         boolean change = !pkg.equals(devant);
         devant = pkg;
@@ -65,10 +62,32 @@ public class CouleurService extends AccessibilityService {
         boolean listee = estListee(prefs, pkg);
         if (listee && !eteintParNous) eteindre(prefs, pkg);
         else if (!listee && eteintParNous) rallumer(prefs, pkg);
-        else if (change) {
-            // rien à faire, mais on garde une trace utile au diagnostic
-            if (prefs.getBoolean("journal_tout", false)) log("Devant : " + pkg);
+        else if (change && prefs.getBoolean("journal_tout", false)) log("Devant : " + pkg);
+    }
+
+    /**
+     * L'application réellement au premier plan.
+     *
+     * Le clavier, le panneau système et les boîtes de dialogue déclenchent eux aussi un
+     * changement de fenêtre, avec leur propre nom de paquet. En s'y fiant, le masque
+     * croyait avoir quitté l'application et rallumait la correction : la couleur revenait
+     * dès que le clavier s'ouvrait. On interroge donc la fenêtre active, qui reste celle
+     * de l'application en dessous.
+     */
+    private String devantReel(String duEvenement) {
+        try {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null) {
+                String p = String.valueOf(r.getPackageName());
+                if (!p.equals("null") && !p.isEmpty()) return p;
+            }
+        } catch (Exception ignored) { }
+        if (duEvenement == null || duEvenement.equals("null") || duEvenement.isEmpty()) return null;
+        if (duEvenement.contains("inputmethod") || duEvenement.contains("honeyboard")
+                || duEvenement.contains("keyboard") || duEvenement.contains("systemui")) {
+            return null;
         }
+        return duEvenement;
     }
 
     static boolean estListee(SharedPreferences prefs, String pkg) {
