@@ -855,16 +855,20 @@ public class FeederService extends AccessibilityService {
         return false;
     }
 
-    private void click(AccessibilityNodeInfo n) {
+    /** Renvoie vrai si l'action a été acceptée par un nœud, faux si on a dû appuyer. */
+    private boolean click(AccessibilityNodeInfo n) {
         AccessibilityNodeInfo cur = n;
         for (int i = 0; i < 5 && cur != null; i++) {
-            if (cur.isClickable() && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+            if (cur.isClickable() && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true;
+            }
             cur = cur.getParent();
         }
         Rect r = new Rect();
         n.getBoundsInScreen(r);
-        if (r.isEmpty()) return;
+        if (r.isEmpty()) return false;
         tap(r.centerX(), r.centerY());
+        return false;
     }
 
     private void tap(float x, float y) {
