@@ -71,6 +71,7 @@ public class FeederService extends AccessibilityService {
     private String cible = null;        // étiquette demandée par le raccourci
     private long cibleAt = 0;           // quand elle a été demandée
     private int essais = 0;
+    private int cliques = 0;               // appuis déjà donnés sur la ligne visée
     private long dernierGeste = 0;
     private String vuDevant = "";
     private long sortiA = 0;          // quand une autre application est passée devant          // dernière application vue, pour le journal
@@ -398,6 +399,13 @@ public class FeederService extends AccessibilityService {
         int marge = dp(prefs.getInt("vide_marge", 14));
         zone.inset(-marge, -marge);
         if (prefs.getBoolean("vide_large", true)) { zone.left = 0; zone.right = screenW; }
+        if (prefs.getBoolean("vide_plein", true)) {
+            // rien à lire : toute la page devient un cache, donc plus aucun glissement
+            // ne peut ouvrir le menu depuis le milieu de l'écran
+            zone.top = dp(prefs.getInt("barre_h", 76));
+            int hb = prefs.getBoolean("barre_on", true) ? dp(prefs.getInt("bbar_h", 56)) : 0;
+            zone.bottom = screenH - navPx(prefs) - hb;
+        }
         if (zone.top < 0) zone.top = 0;
         if (zone.bottom > screenH) zone.bottom = screenH;
         return zone;
@@ -654,13 +662,15 @@ public class FeederService extends AccessibilityService {
             fini(prefs, "Abandon : « " + voulue + " » introuvable");
             return;
         }
-        if (!voulue.equals(cible)) { cible = voulue; essais = 0; }
+        if (!voulue.equals(cible)) { cible = voulue; essais = 0; cliques = 0; }
 
         long now = SystemClock.uptimeMillis();
         if (now - dernierGeste < prefs.getInt("etq_pause", 450)) return;
 
         String cherche = voulue.toLowerCase(Locale.ROOT).trim();
         if (!tiroirOuvert(all)) {
+            // le menu s'est refermé après notre appui : c'est la preuve que la ligne a pris
+            if (cliques > 0) { fini(prefs, "Étiquette « " + voulue + " » ouverte"); return; }
             if (++essais > prefs.getInt("etq_essais", 10)) {
                 fini(prefs, "Abandon : le menu de Feeder ne s'ouvre pas");
                 return;
@@ -677,8 +687,14 @@ public class FeederService extends AccessibilityService {
             dernierGeste = now;
             // on retient sa hauteur : si le nom venait à manquer, on saura où appuyer
             prefs.edit().putInt("posY_" + cherche.hashCode(), trouve.r.centerY()).apply();
-            click(trouve.node);
-            fini(prefs, "Étiquette « " + voulue + " » ouverte");
+            // Le nœud n'est pas toujours cliquable en Compose : si l'action échoue, on
+            // appuie à sa place avec le doigt. Et on ne déclare rien tant que le menu
+            // ne s'est pas refermé — c'est ce qui laissait le menu ouvert sous le voile.
+            boolean pris = click(trouve.node);
+            if (!pris) tap(trouve.r.centerX(), trouve.r.centerY());
+            cliques++;
+            log("Ligne « " + voulue + " » : " + (pris ? "action" : "appui") + " n°" + cliques);
+            if (cliques >= 3) fini(prefs, "Abandon : la ligne ne réagit pas");
             return;
         }
 
@@ -796,6 +812,7 @@ public class FeederService extends AccessibilityService {
         prefs.edit().remove("cible").remove("cible_at").apply();
         cible = null;
         essais = 0;
+        cliques = 0;
         log(message);
     }
 

@@ -131,6 +131,7 @@ public class MainActivity extends Activity {
         title("Ce qui est caché dans Feeder");
         check("burger_on", "La barre du haut", true);
         check("vide_on", "Le texte « Rien à lire ici »", true);
+        check("vide_plein", "Page vide entièrement bloquée, sans glissement possible", true);
         check("bord_on", "Le glissement qui ouvre le menu", true);
         number("barre_h", 76, 20, 220, "Hauteur de la barre du haut (dp)");
 
