@@ -10,8 +10,19 @@ android {
         applicationId = "com.perso.couleurmasque"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            // Clé fixe, commune à tous les modules : sans elle, chaque build de GitHub
+            // signait avec une clé neuve et Android refusait l'installation par-dessus.
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     compileOptions {
