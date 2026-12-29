@@ -166,6 +166,15 @@ public class FeederService extends AccessibilityService {
         if (!dedans) {
             dedans = true;
             entreA = SystemClock.uptimeMillis();
+            String premiere = prefs.getString("case1", "").trim();
+            if (prefs.getBoolean("ouvrir_case1", true) && !premiere.isEmpty()
+                    && !premiere.equalsIgnoreCase(listeCourante)) {
+                caseActive = 0;
+                listeCourante = premiere;
+                poserVoile(premiere);
+                demander(this, premiere);
+                log("Ouverture : première case « " + premiere + " »");
+            }
         }
 
         long now = SystemClock.uptimeMillis();
@@ -460,8 +469,8 @@ public class FeederService extends AccessibilityService {
             int taille = prefs.getInt("bbar_icone", 25);
             for (int i = 0; i < actifs.size(); i++) {
                 Rect cell = new Rect((int) (i * w), 0, (int) ((i + 1) * w), getHeight());
-                boolean ici = actifs.get(i).equalsIgnoreCase(listeCourante)
-                        || (listeCourante.isEmpty() && i == caseActive);
+                boolean ici = i == caseActive
+                        || (caseActive < 0 && actifs.get(i).equalsIgnoreCase(listeCourante));
                 if (ici) {
                     Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
                     p.setColor(couleur(prefs, "bbar_sel", "#33FFFFFF"));
@@ -728,6 +737,17 @@ public class FeederService extends AccessibilityService {
         log("Étiquettes relevées : " + vues.size());
     }
 
+    /** Le rang d'une case parmi celles qui sont remplies : les vides ne s'affichent pas. */
+    private int rangActif(SharedPreferences prefs, int caseNo) {
+        int rang = 0;
+        for (int k = 0; k < 5; k++) {
+            if (prefs.getString("case" + (k + 1), "").trim().isEmpty()) continue;
+            if (k == caseNo) return rang;
+            rang++;
+        }
+        return -1;
+    }
+
     /** Le titre de la barre du haut dit quelle liste est ouverte. */
     private void titreCourant(List<Node> all) {
         for (Node n : all) {
@@ -736,11 +756,19 @@ public class FeederService extends AccessibilityService {
             if (n.r.left > screenW * 0.5f) continue;
             if (n.r.width() < dp(30)) continue;
             if (!n.brut.equals(listeCourante)) {
-                boolean premier = listeCourante.isEmpty();
                 listeCourante = n.brut;
+                // le titre confirme la case allumée, il ne l'éteint jamais
+                SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                for (int k = 0; k < 5; k++) {
+                    String nom = prefs.getString("case" + (k + 1), "").trim();
+                    if (!nom.isEmpty() && nom.equalsIgnoreCase(listeCourante)) {
+                        int rang = rangActif(prefs, k);
+                        if (rang >= 0) caseActive = rang;
+                        break;
+                    }
+                }
                 View v = masks.get("bbar");
                 if (v != null) v.invalidate();
-                SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
             }
             return;
         }

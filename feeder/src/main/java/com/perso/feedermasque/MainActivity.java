@@ -140,6 +140,7 @@ public class MainActivity extends Activity {
                 + "exact de l'étiquette dans chaque case — laisse vide pour ne pas l'utiliser. "
                 + "Le bas de la barre reste traversant, tu gardes tes traits de navigation.");
         check("barre_on", "Afficher la barre du bas", true);
+        check("ouvrir_case1", "Ouvrir la première case à l'ouverture de Feeder", true);
         for (int i = 1; i <= 5; i++) {
             final int n = i;
             text("case" + i, "", "Case " + i + " · nom de la liste");
