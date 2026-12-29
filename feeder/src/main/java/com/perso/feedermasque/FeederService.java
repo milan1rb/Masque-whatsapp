@@ -75,6 +75,7 @@ public class FeederService extends AccessibilityService {
     private String vuDevant = "";
     private long sortiA = 0;          // quand une autre application est passée devant          // dernière application vue, pour le journal
     private String listeCourante = "";     // le titre affiché en haut, donc la liste ouverte
+    private int caseActive = -1;           // la dernière case touchée, en secours
 
     private boolean dedans = false;        // Feeder est-il devant ?
     private View voile = null;             // l'écran qui cache l'ouverture du menu
@@ -429,6 +430,7 @@ public class FeederService extends AccessibilityService {
         log("Barre : case " + (i + 1) + " touchée, « " + voulue + " »");
         // la pastille suit l'appui sans attendre que le titre du haut change
         listeCourante = voulue;
+        caseActive = i;
         View bv = masks.get("bbar");
         if (bv != null) bv.invalidate();
         poserVoile(voulue);
@@ -458,10 +460,11 @@ public class FeederService extends AccessibilityService {
             int taille = prefs.getInt("bbar_icone", 25);
             for (int i = 0; i < actifs.size(); i++) {
                 Rect cell = new Rect((int) (i * w), 0, (int) ((i + 1) * w), getHeight());
-                boolean ici = actifs.get(i).equalsIgnoreCase(listeCourante);
+                boolean ici = actifs.get(i).equalsIgnoreCase(listeCourante)
+                        || (listeCourante.isEmpty() && i == caseActive);
                 if (ici) {
                     Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    p.setColor(couleur(prefs, "bbar_sel", "#2F313D"));
+                    p.setColor(couleur(prefs, "bbar_sel", "#33FFFFFF"));
                     float mx = cell.width() * 0.16f, my = dp(7);
                     RectF pil = new RectF(cell.left + mx, cell.top + my,
                             cell.right - mx, cell.bottom - my);
