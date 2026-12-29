@@ -447,6 +447,8 @@ public class FeederService extends AccessibilityService {
         if (i < 0) i = 0;
         if (i >= actifs.size()) i = actifs.size() - 1;
         String voulue = actifs.get(i);
+        // déjà sur cette liste : on ne refait pas le trajet pour rien
+        if (i == caseActive) return;
         log("Barre : case " + (i + 1) + " touchée, « " + voulue + " »");
         // la pastille suit l'appui sans attendre que le titre du haut change
         listeCourante = voulue;
