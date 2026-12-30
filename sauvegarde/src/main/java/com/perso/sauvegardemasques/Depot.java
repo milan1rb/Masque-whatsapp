@@ -170,11 +170,32 @@ public class Depot {
     // ------------------------------------------------------------ sauvegarde
 
     /**
-     * Relit toutes les applications joignables.
-     * Une application qui ne rend aucun reglage n'ecrase jamais ce qui est deja garde :
-     * c'est ce qui protege la sauvegarde quand une application vient d'etre reinstallee.
+     * Noms des applications dont la lecture est plus maigre que ce qui est deja garde.
+     * C'est le signe d'une application fraichement reinstallee : on ne l'ecrase pas.
      */
-    public static String sauvegarder(Context c, JSONObject coffre) {
+    public static List<String> appauvries(Context c, JSONObject coffre) {
+        List<String> liste = new ArrayList<>();
+        try {
+            JSONObject apps = coffre.getJSONObject("apps");
+            for (Catalogue.App app : Catalogue.TOUTES) {
+                if (!apps.has(app.paquet) || !installee(c, app.paquet)) continue;
+                int garde = apps.getJSONObject(app.paquet).getJSONObject("valeurs").length();
+                Bundle b = lire(c, app);
+                if (b == null) continue;
+                int lu = versJson(b).length();
+                if (lu < garde) liste.add(app.nom + " : " + garde + " → " + lu);
+            }
+        } catch (Exception ignored) {
+        }
+        return liste;
+    }
+
+    /**
+     * Relit toutes les applications joignables.
+     * Une application qui rend moins de reglages que ce qui est deja garde n'ecrase rien
+     * tant que force vaut faux : c'est ce qui protege le coffre apres une reinstallation.
+     */
+    public static String sauvegarder(Context c, JSONObject coffre, boolean force) {
         int faits = 0, ignores = 0, absents = 0;
         try {
             JSONObject apps = coffre.getJSONObject("apps");
@@ -193,10 +214,24 @@ public class Depot {
                     ignores++;
                     continue;
                 }
+                JSONObject precedent = null;
+                if (apps.has(app.paquet)) {
+                    JSONObject ancienne = apps.getJSONObject(app.paquet);
+                    if (valeurs.length() < ancienne.getJSONObject("valeurs").length()) {
+                        if (!force) {
+                            ignores++;
+                            continue;
+                        }
+                        // Copie independante, sinon on s'emboiterait dans soi-meme.
+                        precedent = new JSONObject(ancienne.toString());
+                        precedent.remove("precedent");
+                    }
+                }
                 JSONObject fiche = new JSONObject();
                 fiche.put("nom", app.nom);
                 fiche.put("date", System.currentTimeMillis());
                 fiche.put("valeurs", valeurs);
+                if (precedent != null) fiche.put("precedent", precedent);
                 apps.put(app.paquet, fiche);
                 faits++;
             }
@@ -206,7 +241,7 @@ public class Depot {
         }
         enregistrer(c, coffre);
         String m = faits + " application(s) sauvegardée(s)";
-        if (ignores > 0) m += ", " + ignores + " sans réglage (ancienne sauvegarde gardée)";
+        if (ignores > 0) m += ", " + ignores + " laissée(s) de côté (ancienne sauvegarde gardée)";
         if (absents > 0) m += ", " + absents + " absente(s)";
         return m;
     }
@@ -222,6 +257,33 @@ public class Depot {
             int n = ecrire(c, app, versBundle(valeurs));
             if (n < 0) return Catalogue.nomDe(paquet) + " : injoignable (version trop ancienne ?)";
             return Catalogue.nomDe(paquet) + " : " + n + " réglage(s) remis";
+        } catch (Exception e) {
+            return "Erreur : " + e;
+        }
+    }
+
+    public static boolean aUnPrecedent(JSONObject coffre, String paquet) {
+        try {
+            return coffre.getJSONObject("apps").getJSONObject(paquet).has("precedent");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Remet la sauvegarde d'avant le dernier remplacement, et la rend courante. */
+    public static String restaurerPrecedent(Context c, JSONObject coffre, String paquet) {
+        try {
+            JSONObject apps = coffre.getJSONObject("apps");
+            JSONObject fiche = apps.getJSONObject(paquet);
+            if (!fiche.has("precedent")) return "Pas de version précédente";
+            Catalogue.App app = Catalogue.parPaquet(paquet);
+            if (app == null || !installee(c, paquet)) return Catalogue.nomDe(paquet) + " absente";
+            JSONObject avant = fiche.getJSONObject("precedent");
+            int n = ecrire(c, app, versBundle(avant.getJSONObject("valeurs")));
+            if (n < 0) return Catalogue.nomDe(paquet) + " : injoignable";
+            apps.put(paquet, new JSONObject(avant.toString()));
+            enregistrer(c, coffre);
+            return Catalogue.nomDe(paquet) + " : version précédente remise (" + n + " réglages)";
         } catch (Exception e) {
             return "Erreur : " + e;
         }

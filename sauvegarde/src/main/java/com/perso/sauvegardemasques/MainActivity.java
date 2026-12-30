@@ -41,9 +41,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Sauvegarde discrète à chaque ouverture. Une application qui ne rend
-        // aucun réglage n'écrase rien, donc une réinstallation ne détruit pas le coffre.
-        Depot.sauvegarder(this, coffre);
+        // Sauvegarde discrète à chaque ouverture. Une application qui rend moins de
+        // réglages qu'il n'y en a de gardés n'écrase rien, donc une réinstallation
+        // ne détruit pas le coffre.
+        Depot.sauvegarder(this, coffre, false);
         construire();
     }
 
@@ -68,10 +69,22 @@ public class MainActivity extends Activity {
         majResume();
 
         bouton("Sauvegarder maintenant", () -> {
-            String m = Depot.sauvegarder(this, coffre);
-            String e = Depot.exporter(this, coffre);
-            dire(m + "\n" + e);
-            construire();
+            java.util.List<String> maigres = Depot.appauvries(this, coffre);
+            if (maigres.isEmpty()) {
+                sauvegarder(false);
+                return;
+            }
+            StringBuilder sb = new StringBuilder(
+                    "Ces applications ont moins de réglages qu'en sauvegarde :\n\n");
+            for (String s : maigres) sb.append("• ").append(s).append("\n");
+            sb.append("\nC'est ce qui arrive juste après une réinstallation. "
+                    + "Si tu continues, la sauvegarde sera remplacée par l'état actuel.");
+            new AlertDialog.Builder(this)
+                    .setTitle("Attention")
+                    .setMessage(sb.toString())
+                    .setNegativeButton("Garder la sauvegarde", (d, w) -> sauvegarder(false))
+                    .setPositiveButton("Remplacer", (d, w) -> sauvegarder(true))
+                    .show();
         });
 
         bouton("Tout restaurer", () -> demander("Tout restaurer",
@@ -84,6 +97,13 @@ public class MainActivity extends Activity {
 
         titre("Applications");
         for (Catalogue.App app : Catalogue.TOUTES) ligne(app);
+
+        TextView note = new TextView(this);
+        note.setText("Appui long sur « Restaurer » : revenir à la version d'avant "
+                + "le dernier remplacement, quand il y en a une.");
+        note.setTextSize(12);
+        note.setPadding(0, dp(6), 0, 0);
+        racine.addView(note);
 
         titre("Fichiers");
         TextView aide = new TextView(this);
@@ -112,6 +132,13 @@ public class MainActivity extends Activity {
                 + "Paramètres → Accessibilité pour qu'il relise tout.");
         fin.setTextSize(13);
         racine.addView(fin);
+    }
+
+    private void sauvegarder(boolean force) {
+        String m = Depot.sauvegarder(this, coffre, force);
+        String e = Depot.exporter(this, coffre);
+        dire(m + "\n" + e);
+        construire();
     }
 
     private void ligne(Catalogue.App app) {
@@ -152,6 +179,17 @@ public class MainActivity extends Activity {
                     dire(Depot.restaurer(this, coffre, app.paquet));
                     construire();
                 }));
+        if (Depot.aUnPrecedent(coffre, app.paquet)) {
+            r.setOnLongClickListener(v -> {
+                demander("Version précédente",
+                        "Remettre la sauvegarde d'avant le dernier remplacement ?",
+                        () -> {
+                            dire(Depot.restaurerPrecedent(this, coffre, app.paquet));
+                            construire();
+                        });
+                return true;
+            });
+        }
         l.addView(r);
 
         racine.addView(l);
