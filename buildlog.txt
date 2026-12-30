@@ -1,0 +1,457 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :preBuild UP-TO-DATE
+> Task :preDebugBuild UP-TO-DATE
+> Task :mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :javaPreCompileDebug
+> Task :generateDebugResValues
+> Task :checkDebugAarMetadata
+> Task :mapDebugSourceSetPaths
+> Task :generateDebugResources
+> Task :packageDebugResources
+> Task :mergeDebugResources
+> Task :createDebugCompatibleScreenManifests
+> Task :extractDeepLinksDebug
+> Task :parseDebugLocalResources
+> Task :processDebugMainManifest
+> Task :processDebugManifest
+> Task :mergeDebugShaders
+> Task :compileDebugShaders NO-SOURCE
+> Task :generateDebugAssets UP-TO-DATE
+> Task :mergeDebugAssets
+> Task :compressDebugAssets
+> Task :desugarDebugFileDependencies
+> Task :processDebugJavaRes NO-SOURCE
+> Task :processDebugManifestForPackage
+> Task :mergeDebugJavaResource
+> Task :checkDebugDuplicateClasses
+> Task :mergeDebugStartupProfile
+> Task :mergeExtDexDebug
+> Task :mergeDebugJniLibFolders
+> Task :mergeDebugNativeLibs NO-SOURCE
+> Task :mergeLibDexDebug
+> Task :stripDebugDebugSymbols NO-SOURCE
+> Task :validateSigningDebug
+> Task :writeDebugAppMetadata
+> Task :writeDebugSigningConfigVersions
+> Task :couleur:preBuild UP-TO-DATE
+> Task :couleur:preDebugBuild UP-TO-DATE
+> Task :couleur:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :couleur:javaPreCompileDebug
+> Task :couleur:checkDebugAarMetadata
+> Task :couleur:generateDebugResValues
+> Task :couleur:mapDebugSourceSetPaths
+> Task :couleur:generateDebugResources
+> Task :couleur:mergeDebugResources
+> Task :couleur:packageDebugResources
+> Task :processDebugResources
+> Task :couleur:parseDebugLocalResources
+
+> Task :compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :dexBuilderDebug
+> Task :mergeDebugGlobalSynthetics
+> Task :couleur:createDebugCompatibleScreenManifests
+> Task :couleur:extractDeepLinksDebug
+> Task :couleur:processDebugMainManifest
+> Task :couleur:processDebugManifest
+> Task :couleur:mergeDebugShaders
+> Task :couleur:compileDebugShaders NO-SOURCE
+> Task :couleur:generateDebugAssets UP-TO-DATE
+> Task :couleur:mergeDebugAssets
+> Task :couleur:compressDebugAssets
+> Task :couleur:processDebugManifestForPackage
+> Task :couleur:desugarDebugFileDependencies
+> Task :couleur:processDebugJavaRes NO-SOURCE
+> Task :couleur:checkDebugDuplicateClasses
+> Task :couleur:mergeDebugJavaResource
+> Task :couleur:mergeDebugStartupProfile
+> Task :couleur:mergeExtDexDebug
+> Task :couleur:mergeDebugJniLibFolders
+> Task :couleur:mergeLibDexDebug
+> Task :couleur:mergeDebugNativeLibs NO-SOURCE
+> Task :couleur:stripDebugDebugSymbols NO-SOURCE
+> Task :couleur:validateSigningDebug
+> Task :couleur:writeDebugAppMetadata
+> Task :couleur:writeDebugSigningConfigVersions
+> Task :feeder:preBuild UP-TO-DATE
+> Task :feeder:preDebugBuild UP-TO-DATE
+> Task :feeder:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :feeder:javaPreCompileDebug
+> Task :feeder:checkDebugAarMetadata
+> Task :feeder:generateDebugResValues
+> Task :mergeProjectDexDebug
+> Task :feeder:mapDebugSourceSetPaths
+> Task :couleur:processDebugResources
+> Task :feeder:generateDebugResources
+
+> Task :couleur:compileDebugJavaWithJavac
+Note: /home/runner/work/Masque-whatsapp/Masque-whatsapp/couleur/src/main/java/com/perso/couleurmasque/PrefsProvider.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :couleur:dexBuilderDebug
+> Task :couleur:mergeDebugGlobalSynthetics
+> Task :feeder:mergeDebugResources
+> Task :feeder:packageDebugResources
+> Task :couleur:mergeProjectDexDebug
+> Task :packageDebug
+> Task :feeder:parseDebugLocalResources
+> Task :createDebugApkListingFileRedirect
+> Task :assembleDebug
+> Task :feeder:createDebugCompatibleScreenManifests
+> Task :feeder:extractDeepLinksDebug
+> Task :feeder:processDebugMainManifest
+> Task :feeder:processDebugManifest
+> Task :feeder:mergeDebugShaders
+> Task :feeder:compileDebugShaders NO-SOURCE
+> Task :feeder:generateDebugAssets UP-TO-DATE
+> Task :feeder:mergeDebugAssets
+> Task :feeder:processDebugManifestForPackage
+> Task :feeder:compressDebugAssets
+> Task :feeder:desugarDebugFileDependencies
+> Task :feeder:processDebugJavaRes NO-SOURCE
+> Task :feeder:checkDebugDuplicateClasses
+> Task :feeder:mergeDebugJavaResource
+> Task :feeder:mergeDebugStartupProfile
+> Task :feeder:mergeExtDexDebug
+> Task :feeder:mergeLibDexDebug
+> Task :feeder:mergeDebugJniLibFolders
+> Task :feeder:mergeDebugNativeLibs NO-SOURCE
+> Task :feeder:stripDebugDebugSymbols NO-SOURCE
+> Task :feeder:validateSigningDebug
+> Task :couleur:packageDebug
+> Task :couleur:createDebugApkListingFileRedirect
+> Task :couleur:assembleDebug
+> Task :feeder:writeDebugAppMetadata
+> Task :feeder:writeDebugSigningConfigVersions
+> Task :kiwi:preBuild UP-TO-DATE
+> Task :kiwi:preDebugBuild UP-TO-DATE
+> Task :kiwi:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :kiwi:javaPreCompileDebug
+> Task :kiwi:generateDebugResValues
+> Task :kiwi:checkDebugAarMetadata
+> Task :kiwi:mapDebugSourceSetPaths
+> Task :kiwi:generateDebugResources
+> Task :kiwi:packageDebugResources
+> Task :kiwi:mergeDebugResources
+> Task :kiwi:createDebugCompatibleScreenManifests
+> Task :kiwi:extractDeepLinksDebug
+> Task :feeder:processDebugResources
+> Task :kiwi:parseDebugLocalResources
+> Task :kiwi:processDebugMainManifest
+
+> Task :feeder:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :feeder:dexBuilderDebug
+> Task :feeder:mergeDebugGlobalSynthetics
+> Task :kiwi:processDebugManifest
+> Task :kiwi:processDebugManifestForPackage
+> Task :kiwi:mergeDebugShaders
+> Task :kiwi:compileDebugShaders NO-SOURCE
+> Task :kiwi:generateDebugAssets UP-TO-DATE
+> Task :kiwi:mergeDebugAssets
+> Task :kiwi:compressDebugAssets
+> Task :kiwi:desugarDebugFileDependencies
+> Task :kiwi:processDebugJavaRes NO-SOURCE
+> Task :kiwi:mergeDebugJavaResource
+> Task :kiwi:checkDebugDuplicateClasses
+> Task :kiwi:mergeDebugStartupProfile
+> Task :feeder:mergeProjectDexDebug
+> Task :kiwi:mergeExtDexDebug
+> Task :kiwi:mergeLibDexDebug
+> Task :kiwi:mergeDebugJniLibFolders
+> Task :kiwi:mergeDebugNativeLibs NO-SOURCE
+> Task :kiwi:stripDebugDebugSymbols NO-SOURCE
+> Task :kiwi:validateSigningDebug
+> Task :kiwi:writeDebugAppMetadata
+> Task :kiwi:writeDebugSigningConfigVersions
+> Task :linga:preBuild UP-TO-DATE
+> Task :linga:preDebugBuild UP-TO-DATE
+> Task :linga:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :linga:checkDebugAarMetadata
+> Task :linga:javaPreCompileDebug
+> Task :linga:generateDebugResValues
+> Task :kiwi:processDebugResources
+> Task :linga:mapDebugSourceSetPaths
+
+> Task :kiwi:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :kiwi:dexBuilderDebug
+> Task :feeder:packageDebug
+> Task :feeder:createDebugApkListingFileRedirect
+> Task :feeder:assembleDebug
+> Task :kiwi:mergeDebugGlobalSynthetics
+> Task :linga:generateDebugResources
+> Task :kiwi:mergeProjectDexDebug
+> Task :linga:mergeDebugResources
+> Task :linga:packageDebugResources
+> Task :linga:parseDebugLocalResources
+> Task :linga:createDebugCompatibleScreenManifests
+> Task :linga:extractDeepLinksDebug
+> Task :linga:processDebugMainManifest
+> Task :kiwi:packageDebug
+> Task :kiwi:createDebugApkListingFileRedirect
+> Task :kiwi:assembleDebug
+> Task :linga:processDebugManifest
+> Task :linga:mergeDebugShaders
+> Task :linga:processDebugManifestForPackage
+> Task :linga:compileDebugShaders NO-SOURCE
+> Task :linga:generateDebugAssets UP-TO-DATE
+> Task :linga:mergeDebugAssets
+> Task :linga:compressDebugAssets
+> Task :linga:desugarDebugFileDependencies
+> Task :linga:processDebugJavaRes NO-SOURCE
+> Task :linga:mergeDebugJavaResource
+> Task :linga:checkDebugDuplicateClasses
+> Task :linga:mergeDebugStartupProfile
+> Task :linga:mergeExtDexDebug
+> Task :linga:mergeLibDexDebug
+> Task :linga:mergeDebugJniLibFolders
+> Task :linga:mergeDebugNativeLibs NO-SOURCE
+> Task :linga:stripDebugDebugSymbols NO-SOURCE
+> Task :linga:validateSigningDebug
+> Task :linga:writeDebugAppMetadata
+> Task :linga:writeDebugSigningConfigVersions
+> Task :meta:preBuild UP-TO-DATE
+> Task :meta:preDebugBuild UP-TO-DATE
+> Task :meta:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :meta:javaPreCompileDebug
+> Task :meta:checkDebugAarMetadata
+> Task :meta:generateDebugResValues
+> Task :meta:mapDebugSourceSetPaths
+> Task :meta:generateDebugResources
+> Task :linga:processDebugResources
+> Task :meta:mergeDebugResources
+> Task :meta:packageDebugResources
+
+> Task :linga:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :linga:dexBuilderDebug
+> Task :linga:mergeDebugGlobalSynthetics
+> Task :meta:createDebugCompatibleScreenManifests
+> Task :meta:extractDeepLinksDebug
+> Task :linga:mergeProjectDexDebug
+> Task :meta:parseDebugLocalResources
+> Task :meta:processDebugMainManifest
+> Task :meta:processDebugManifest
+> Task :meta:mergeDebugShaders
+> Task :meta:compileDebugShaders NO-SOURCE
+> Task :meta:generateDebugAssets UP-TO-DATE
+> Task :meta:mergeDebugAssets
+> Task :linga:packageDebug
+> Task :linga:createDebugApkListingFileRedirect
+> Task :linga:assembleDebug
+> Task :meta:compressDebugAssets
+> Task :meta:desugarDebugFileDependencies
+> Task :meta:processDebugJavaRes NO-SOURCE
+> Task :meta:mergeDebugJavaResource
+> Task :meta:processDebugManifestForPackage
+> Task :meta:checkDebugDuplicateClasses
+> Task :meta:mergeDebugStartupProfile
+> Task :meta:mergeExtDexDebug
+> Task :meta:mergeDebugJniLibFolders
+> Task :meta:mergeLibDexDebug
+> Task :meta:mergeDebugNativeLibs NO-SOURCE
+> Task :meta:stripDebugDebugSymbols NO-SOURCE
+> Task :meta:validateSigningDebug
+> Task :meta:writeDebugAppMetadata
+> Task :meta:writeDebugSigningConfigVersions
+> Task :playlist:preBuild UP-TO-DATE
+> Task :playlist:preDebugBuild UP-TO-DATE
+> Task :playlist:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :playlist:javaPreCompileDebug
+> Task :playlist:checkDebugAarMetadata
+> Task :playlist:generateDebugResValues
+> Task :playlist:mapDebugSourceSetPaths
+> Task :playlist:generateDebugResources
+> Task :playlist:mergeDebugResources
+> Task :playlist:packageDebugResources
+> Task :playlist:parseDebugLocalResources
+> Task :playlist:createDebugCompatibleScreenManifests
+> Task :playlist:extractDeepLinksDebug
+> Task :playlist:processDebugMainManifest
+> Task :meta:processDebugResources
+
+> Task :meta:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :meta:dexBuilderDebug
+> Task :meta:mergeDebugGlobalSynthetics
+> Task :playlist:processDebugManifest
+> Task :playlist:mergeDebugShaders
+> Task :playlist:compileDebugShaders NO-SOURCE
+> Task :playlist:generateDebugAssets UP-TO-DATE
+> Task :playlist:processDebugManifestForPackage
+> Task :playlist:mergeDebugAssets
+> Task :playlist:compressDebugAssets
+> Task :playlist:desugarDebugFileDependencies
+> Task :playlist:processDebugJavaRes NO-SOURCE
+> Task :playlist:checkDebugDuplicateClasses
+> Task :playlist:mergeDebugJavaResource
+> Task :playlist:mergeDebugStartupProfile
+> Task :playlist:mergeExtDexDebug
+> Task :playlist:mergeLibDexDebug
+> Task :playlist:mergeDebugJniLibFolders
+> Task :playlist:mergeDebugNativeLibs NO-SOURCE
+> Task :playlist:stripDebugDebugSymbols NO-SOURCE
+> Task :meta:mergeProjectDexDebug
+> Task :playlist:validateSigningDebug
+> Task :playlist:writeDebugAppMetadata
+> Task :playlist:writeDebugSigningConfigVersions
+> Task :podcast:preBuild UP-TO-DATE
+> Task :podcast:preDebugBuild UP-TO-DATE
+> Task :podcast:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :podcast:javaPreCompileDebug
+> Task :podcast:checkDebugAarMetadata
+> Task :podcast:generateDebugResValues
+> Task :playlist:processDebugResources
+> Task :podcast:mapDebugSourceSetPaths
+> Task :playlist:compileDebugJavaWithJavac
+> Task :playlist:dexBuilderDebug
+> Task :playlist:mergeDebugGlobalSynthetics
+> Task :podcast:generateDebugResources
+> Task :playlist:mergeProjectDexDebug
+> Task :podcast:mergeDebugResources
+> Task :podcast:packageDebugResources
+> Task :podcast:createDebugCompatibleScreenManifests
+> Task :podcast:parseDebugLocalResources
+> Task :playlist:packageDebug
+> Task :playlist:createDebugApkListingFileRedirect
+> Task :playlist:assembleDebug
+> Task :podcast:extractDeepLinksDebug
+> Task :meta:packageDebug
+> Task :meta:createDebugApkListingFileRedirect
+> Task :meta:assembleDebug
+> Task :podcast:processDebugMainManifest
+> Task :podcast:processDebugManifest
+> Task :podcast:mergeDebugShaders
+> Task :podcast:compileDebugShaders NO-SOURCE
+> Task :podcast:generateDebugAssets UP-TO-DATE
+> Task :podcast:mergeDebugAssets
+> Task :podcast:compressDebugAssets
+> Task :podcast:desugarDebugFileDependencies
+> Task :podcast:processDebugJavaRes NO-SOURCE
+> Task :podcast:processDebugManifestForPackage
+> Task :podcast:mergeDebugJavaResource
+> Task :podcast:mergeDebugStartupProfile
+> Task :podcast:checkDebugDuplicateClasses
+> Task :podcast:mergeDebugJniLibFolders
+> Task :podcast:mergeExtDexDebug
+> Task :podcast:mergeDebugNativeLibs NO-SOURCE
+> Task :podcast:stripDebugDebugSymbols NO-SOURCE
+> Task :podcast:validateSigningDebug
+> Task :podcast:mergeLibDexDebug
+> Task :podcast:writeDebugAppMetadata
+> Task :podcast:writeDebugSigningConfigVersions
+> Task :sauvegarde:preBuild UP-TO-DATE
+> Task :sauvegarde:preDebugBuild UP-TO-DATE
+> Task :sauvegarde:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :sauvegarde:javaPreCompileDebug
+> Task :sauvegarde:checkDebugAarMetadata
+> Task :sauvegarde:generateDebugResValues
+> Task :sauvegarde:mapDebugSourceSetPaths
+> Task :sauvegarde:generateDebugResources
+> Task :sauvegarde:mergeDebugResources
+> Task :sauvegarde:packageDebugResources
+> Task :sauvegarde:parseDebugLocalResources
+> Task :sauvegarde:createDebugCompatibleScreenManifests
+> Task :sauvegarde:extractDeepLinksDebug
+> Task :podcast:processDebugResources
+> Task :podcast:compileDebugJavaWithJavac
+> Task :podcast:dexBuilderDebug
+> Task :podcast:mergeDebugGlobalSynthetics
+> Task :podcast:mergeProjectDexDebug
+> Task :sauvegarde:processDebugMainManifest
+> Task :sauvegarde:processDebugManifest
+> Task :sauvegarde:processDebugManifestForPackage
+> Task :sauvegarde:mergeDebugShaders
+> Task :podcast:packageDebug
+> Task :podcast:createDebugApkListingFileRedirect
+> Task :podcast:assembleDebug
+> Task :sauvegarde:compileDebugShaders NO-SOURCE
+> Task :sauvegarde:generateDebugAssets UP-TO-DATE
+> Task :sauvegarde:mergeDebugAssets
+> Task :sauvegarde:compressDebugAssets
+> Task :sauvegarde:desugarDebugFileDependencies
+> Task :sauvegarde:processDebugJavaRes NO-SOURCE
+> Task :sauvegarde:mergeDebugJavaResource
+> Task :sauvegarde:checkDebugDuplicateClasses
+> Task :sauvegarde:mergeDebugStartupProfile
+> Task :sauvegarde:mergeExtDexDebug
+> Task :sauvegarde:mergeDebugJniLibFolders
+> Task :sauvegarde:mergeLibDexDebug
+> Task :sauvegarde:mergeDebugNativeLibs NO-SOURCE
+> Task :sauvegarde:stripDebugDebugSymbols NO-SOURCE
+> Task :sauvegarde:validateSigningDebug
+> Task :sauvegarde:writeDebugAppMetadata
+> Task :sauvegarde:writeDebugSigningConfigVersions
+> Task :tgs:preBuild UP-TO-DATE
+> Task :tgs:preDebugBuild UP-TO-DATE
+> Task :tgs:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :tgs:javaPreCompileDebug
+> Task :tgs:generateDebugResValues
+> Task :tgs:checkDebugAarMetadata
+> Task :tgs:mapDebugSourceSetPaths
+> Task :tgs:generateDebugResources
+> Task :tgs:mergeDebugResources
+> Task :sauvegarde:processDebugResources
+> Task :tgs:packageDebugResources
+
+> Task :sauvegarde:compileDebugJavaWithJavac
+Note: /home/runner/work/Masque-whatsapp/Masque-whatsapp/sauvegarde/src/main/java/com/perso/sauvegardemasques/Depot.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :sauvegarde:dexBuilderDebug
+> Task :sauvegarde:mergeDebugGlobalSynthetics
+> Task :tgs:createDebugCompatibleScreenManifests
+> Task :tgs:parseDebugLocalResources
+> Task :tgs:extractDeepLinksDebug
+> Task :sauvegarde:mergeProjectDexDebug
+> Task :tgs:processDebugMainManifest
+> Task :tgs:processDebugManifest
+> Task :tgs:mergeDebugShaders
+> Task :tgs:compileDebugShaders NO-SOURCE
+> Task :tgs:generateDebugAssets UP-TO-DATE
+> Task :tgs:mergeDebugAssets
+> Task :tgs:processDebugManifestForPackage
+> Task :tgs:compressDebugAssets
+> Task :tgs:desugarDebugFileDependencies
+> Task :tgs:processDebugJavaRes NO-SOURCE
+> Task :sauvegarde:packageDebug
+> Task :sauvegarde:createDebugApkListingFileRedirect
+> Task :sauvegarde:assembleDebug
+> Task :tgs:mergeDebugJavaResource
+> Task :tgs:checkDebugDuplicateClasses
+> Task :tgs:mergeDebugStartupProfile
+> Task :tgs:mergeExtDexDebug
+> Task :tgs:mergeLibDexDebug
+> Task :tgs:mergeDebugJniLibFolders
+> Task :tgs:mergeDebugNativeLibs NO-SOURCE
+> Task :tgs:stripDebugDebugSymbols NO-SOURCE
+> Task :tgs:validateSigningDebug
+> Task :tgs:writeDebugAppMetadata
+> Task :tgs:writeDebugSigningConfigVersions
+> Task :tgs:processDebugResources
+
+> Task :tgs:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :tgs:dexBuilderDebug
+> Task :tgs:mergeDebugGlobalSynthetics
+> Task :tgs:mergeProjectDexDebug
+> Task :tgs:packageDebug
+> Task :tgs:createDebugApkListingFileRedirect
+> Task :tgs:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798596564828.json
+
+BUILD SUCCESSFUL in 20s
+330 actionable tasks: 330 executed
